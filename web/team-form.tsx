@@ -133,7 +133,7 @@ export function TeamForm({joining,close}:{joining:boolean;close:()=>void}){
         <input type="checkbox" checked={picked.includes(m.id)} onChange={()=>setPicked(picked.includes(m.id)?picked.filter(n=>n!==m.id):[...picked,m.id])}/>
         <span>#{m.id} · {m.from}<small>{brief(m.body,135)}</small></span>
       </label>)}{!available.length&&<p>No room-visible messages yet.</p>}</div>}
-      <p className="hint">{count} earlier messages available on first request. Direct messages stay out. Joining won’t wake this agent.</p>
+      <p className="hint">{count} earlier message{count===1?'':'s'} available on first request. Direct messages stay out. Joining won’t wake this agent.</p>
       <label>Include with future requests<select value={context} onChange={e=>setContext(e.target.value as Seat['context'])}>
         <option value="addressed">Only addressed messages</option><option value="pins">Also new pins</option><option value="room">All visible messages</option>
       </select></label>
