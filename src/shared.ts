@@ -54,6 +54,7 @@ export type Turn = Packet & {
   id: number
   handle: string
   start: number
+  through: number
   end?: number
   status: 'active' | 'done' | 'stopped' | 'failed'
   error?: string
@@ -131,18 +132,26 @@ export function mailbox(room: Room, seat: Seat) {
 
 /** Send whole messages. Overflow remains available to later turns or room_history. */
 export function nextPacket(room: Room, seat: Seat): Packet {
-  const { pending, context } = mailbox(room, seat)
+  const { pending, context, seen } = mailbox(room, seat)
   const inbox: number[] = []
   const background: number[] = []
   let budget = 48000
   for (const id of pending) {
     const m = room.messages[id - 1]
-    if (inbox.length && (m.visibility === 'independent' || m.body.length > budget)) break
+    if (inbox.length && (m.visibility !== room.messages[inbox[0]-1].visibility || m.body.length > budget)) break
     inbox.push(id)
     budget -= m.body.length
     if (m.visibility === 'independent') break
   }
   const blind = inbox.length && room.messages[inbox[0] - 1].visibility === 'independent'
+  // A reply can bring its visible parent along, even for an addressed-only seat.
+  // A link never grants new access to a direct or pre-join message.
+  for(const id of inbox){
+    const parent=room.messages[id-1].replyTo
+    if(!parent || seen.has(parent) || context.includes(parent) || pending.includes(parent)) continue
+    const source=room.messages[parent-1]
+    if(source && source.from!==seat.handle && allowed(seat,source)) context.push(parent)
+  }
   for (const id of context.reverse()) {
     if (blind && id >= inbox[0]) continue
     const size = room.messages[id - 1].body.length
@@ -150,7 +159,7 @@ export function nextPacket(room: Room, seat: Seat): Packet {
     budget -= size
     background.unshift(id)
   }
-  return { inbox, background }
+  return { inbox, background:background.sort((a,b)=>a-b) }
 }
 
 export function addresses(room: Room) {

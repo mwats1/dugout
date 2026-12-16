@@ -32,6 +32,16 @@ export async function serve(options:{
     const room=example()
     ledger.commit(room.id,{kind:'create',room})
   }
+  // A project added through the UI must be available after restart. Recheck the
+  // exact canonical path, never silently follow a replacement link elsewhere.
+  const roots=new Set([...ledger.rooms.values()].flatMap(r=>r.seats.filter(s=>s.host==='local').map(s=>s.workspace.path)))
+  for(const path of roots) {
+    if(options.local.info.projects.some(p=>p.path===path)) continue
+    try {
+      const project=await projectAt(path)
+      if(project.path===path) options.local.info.projects.push(project)
+    } catch { /* The missing project remains visible on the seat for recovery. */ }
+  }
   const engine=new Engine(ledger)
   engine.register(options.local)
   engine.register(practice)

@@ -12,7 +12,7 @@ function Guide(){
     <p>One problem, one room. Each handle keeps its own provider session across turns. Roles are optional and can change.</p>
     <div className="tip"><strong>Try a handoff</strong><p>In Smarter shuffle, pause the room and answer Atlas. Step once to see the patch. Step again to hear from the holder of <code>#review</code>.</p></div>
     <h3>Who gets the message?</h3>
-    <p>The picker sets who takes a turn. Typing a known <code>@handle</code> or <code>#duty</code> overrides it. Pick Quiet note to save a thought without waking anyone.</p>
+    <p>The picker sets who takes a turn. Start with a <code>@handle</code> or <code>#duty</code> to route by mention. Manual picks override the text. Pick Quiet note to save a thought without waking anyone.</p>
     <p><strong>Room</strong> lets teammates retrieve the message. <strong>Direct</strong> limits delivery to recipients and the human. <strong>Independent</strong> gives each recipient a separate answer visible to you. Agents keep prior context and share project files.</p>
     <h3>See what arrived</h3>
     <p>Choose a name in the lineup to inspect inboxes, turns and settings. Hover a message or focus its actions for delivery details. Pin a decision for future arrivals.</p>

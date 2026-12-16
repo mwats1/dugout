@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { ArrowUp, Check, CornerDownRight, EyeOff, Hash, ListEnd, LockKeyhole, MessageSquare, MinusCircle, User, Users, X, Zap } from 'lucide-react'
 import { addresses, displayName, type Post } from '../src/shared.ts'
 import { useRoom, type Compose } from './state.ts'
+import { completing, leadingAddresses } from './address.ts'
 import { brief, IconButton, Option, Pop } from './ui.tsx'
 
-type Draft=Pick<Post,'to'|'body'|'visibility'|'delivery'> & {reply?:number}
+type Draft=Pick<Post,'to'|'body'|'visibility'|'delivery'> & {reply?:number; manual?:boolean}
 const blank=(hasSeats:boolean):Draft=>({to:hasSeats?['@all']:[],body:'',visibility:'room',delivery:'queue'})
 
 export function Composer({request}:{request?:Compose}) {
@@ -19,17 +20,16 @@ export function Composer({request}:{request?:Compose}) {
   const reply=draft.reply?room.messages[draft.reply-1]:undefined
   const options=addresses(room)
   const update=(patch:Partial<Draft>)=>set(d=>({...d,...patch}))
-  const mention=cursor===undefined?null:body.slice(0,cursor).match(/(?:^|\s)([@#][\w-]*)$/)?.[1]
-  const choices=mention?options.filter(a=>a.startsWith(mention.toLowerCase())&&a!==mention.toLowerCase()):[]
-  const typed=Array.from(body.matchAll(/(?:^|\s)([@#][a-z0-9-]+)\b/gi),match=>match[1].toLowerCase())
-    .filter(a=>options.includes(a))
-  const targets=typed.length?[...new Set(typed)]:to
+  const mention=draft.manual?undefined:completing(body,cursor)
+  const choices=mention&&!options.includes(mention.toLowerCase())?options.filter(a=>a.startsWith(mention.toLowerCase())):[]
+  const typed=draft.manual?[]:leadingAddresses(body)
+  const targets=typed.length?typed:to
   const label=!targets.length?'Note':targets.includes('@all')?'Everyone':targets.length===1?targets[0]:targets.length+' recipients'
   const people=room.seats.filter(s=>targets.includes('@all')||targets.includes('@'+s.handle)||s.duties.some(d=>targets.includes('#'+d)))
 
   useEffect(()=>{
     if(request) {
-      set(d=>({...d,to:request.to,reply:request.reply?.id,visibility:request.reply?.visibility==='direct'?'direct':'room',
+      set(d=>({...d,manual:true,to:request.to,reply:request.reply?.id,visibility:request.reply?.visibility==='direct'?'direct':'room',
         body:request.quote?([d.body,request.quote].filter(Boolean).join('\n\n')):d.body}))
       editor.current?.focus()
     }
@@ -58,8 +58,9 @@ export function Composer({request}:{request?:Compose}) {
     if(sending||!connected||!body.trim()) return
     if(!room.seats.length && to.length) return open('join')
     if(visibility==='independent'&&people.length<2) return toast('Choose at least two people for independent replies.')
-    const unknown=body.trimStart().match(/^(@[a-z0-9-]+|#[a-z][a-z0-9-]*)\b/i)?.[1]
-    if(unknown&&!options.includes(unknown.toLowerCase())) return toast('Nobody matches '+unknown+'. Check the lineup.')
+    if(body.length>32000) return toast('Shorten this message to 32,000 characters before sending.')
+    const unknown=typed.find(t=>!options.includes(t))
+    if(unknown) return toast('Nobody matches '+unknown+'. Check the lineup.')
     busy(true)
     const sent=await act({type:'post',body,to:targets,visibility,delivery,replyTo:reply?.id})
     if(sent) {set(blank(!!room.seats.length));setCursor(undefined)}
@@ -81,11 +82,11 @@ export function Composer({request}:{request?:Compose}) {
   }
   function toggle(a:string,close:()=>void) {
     if(a==='@all'||a==='') {
-      update({to:a?[a]:[],...(!a&&{visibility:'room',delivery:'queue'})})
+      update({manual:true,to:a?[a]:[],...(!a&&{visibility:'room',delivery:'queue'})})
       return close()
     }
-    const next=to.includes(a)?to.filter(t=>t!==a):[...to.filter(t=>t!=='@all'),a]
-    update({to:next.length?next:['@all']})
+    const next=targets.includes(a)?targets.filter(t=>t!==a):[...targets.filter(t=>t!=='@all'),a]
+    update({manual:true,to:next.length?next:['@all']})
   }
   return <div className="composer-wrap">
     <div className="composer">
@@ -96,18 +97,18 @@ export function Composer({request}:{request?:Compose}) {
       {reply&&<div className="quote"><CornerDownRight/>{displayName(reply.from)}<span>{brief(reply.body)}</span>
         <IconButton label="Cancel reply" onClick={()=>update({reply:undefined})}><X/></IconButton></div>}
       {!!typed.length&&<div className="route-hint">Routing by mention to {targets.join(', ')}</div>}
-      <textarea id="compose" aria-label="Write a message" placeholder={room.seats.length?'Message the room, @mention or #duty…':'Write a quiet note…'}
+      <textarea id="compose" aria-label="Write a message" placeholder={room.seats.length?draft.manual?'Write a message…':'Message the room, @mention or #duty…':'Write a quiet note…'}
         rows={1} value={body} disabled={sending} maxLength={32000}
         onChange={e=>{update({body:e.target.value});setCursor(e.target.selectionStart)}}
         onClick={()=>setCursor(undefined)} onKeyDown={keyDown}/>
       <div className="toolbar">
         <Pop label={'Recipients · '+label} trigger={<>{targets.length?<Users/>:<MinusCircle/>}<span>{label}</span></>} up className="choice recipients">
           {close=><>
-            {typed.length?<p className="menu-info">Mentions in your draft set the recipients. Remove them to pick here.</p>:<>
+            {draft.manual && room.seats.length>0&&<Option title="Follow leading mentions" detail="Use @all when none are given" onClick={()=>{update({manual:false,to:['@all']});close()}}/>}
               {room.seats.length>0&&options.map(a=><Option key={a} title={a==='@all'?'Everyone':a} icon={a==='@all'?<Users/>:a.startsWith('#')?<Hash/>:<User/>}
-                onClick={()=>toggle(a,close)} selected={to.includes(a)}/>)}
-              <Option title="Quiet note" detail="Save without waking anyone" icon={<MinusCircle/>} selected={!to.length} onClick={()=>toggle('',close)}/>
-              <button className="menu-done" onClick={close}>Done <Check/></button></>}
+                onClick={()=>toggle(a,close)} selected={targets.includes(a)}/>)}
+              <Option title="Quiet note" detail="Save without waking anyone" icon={<MinusCircle/>} selected={!targets.length} onClick={()=>toggle('',close)}/>
+              <button className="menu-done" onClick={close}>Done <Check/></button>
           </>}
         </Pop>
         <Pop label={'Visibility · '+visibility} trigger={<>{visibility==='room'?<MessageSquare/>:visibility==='direct'?<LockKeyhole/>:<EyeOff/>}

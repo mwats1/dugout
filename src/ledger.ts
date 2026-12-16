@@ -31,11 +31,21 @@ export class Ledger {
   changed: () => void = () => {}
   constructor(file = ':memory:') {
     this.db = new DatabaseSync(file)
-    this.db.exec(`PRAGMA journal_mode = WAL;
-      PRAGMA busy_timeout = 2000;
-      CREATE TABLE IF NOT EXISTS ledger (
-        seq INTEGER PRIMARY KEY, room TEXT NOT NULL, events TEXT NOT NULL CHECK(json_valid(events))
-      ) STRICT;`)
+    // Exactly one in-memory projection can allocate room sequence numbers at a time.
+    try {
+      this.db.exec(`PRAGMA locking_mode = EXCLUSIVE;
+        PRAGMA journal_mode = WAL;
+        CREATE TABLE IF NOT EXISTS ledger (
+          seq INTEGER PRIMARY KEY, room TEXT NOT NULL, events TEXT NOT NULL CHECK(json_valid(events))
+        ) STRICT;
+        BEGIN EXCLUSIVE;
+        COMMIT;`)
+    } catch(error) {
+      this.db.close()
+      if(error instanceof Error && /locked|busy/i.test(error.message))
+        throw new Error('This data directory is in use. Close the other Dugout server or set DUGOUT_HOME.')
+      throw error
+    }
     for (const row of this.db.prepare('SELECT room,events FROM ledger ORDER BY seq').iterate()) {
       this.replay(String(row.room), JSON.parse(String(row.events)))
     }
