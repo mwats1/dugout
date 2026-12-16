@@ -123,7 +123,7 @@ export class Engine {
         const q=r.messages[cmd.id-1]
         requireThat(q?.question && !q.answer,'That question is no longer pending.')
         const answer=makeMessage(r,'you',{to:['@'+q.from],body:cmd.body,delivery:'queue',visibility:'direct',replyTo:q.id})
-        commit({kind:'mark',id:q.id,patch:{answer:answer.id}},{kind:'post',message:answer},{kind:'settings',patch:{turnsSinceHuman:0}})
+        this.post(r,answer)
         break
       }
       case 'pin': {
@@ -158,7 +158,13 @@ export class Engine {
 
   private post(room:Room, message:Message) {
     if (message.from==='you') {
-      this.ledger.commit(room.id,{kind:'post',message},{kind:'settings',patch:{turnsSinceHuman:0}})
+      // Both the inline answer and the reply composer can resolve a question.
+      // A reference forwarded to someone else leaves it pending for the asker.
+      const parent=message.replyTo && room.messages[message.replyTo-1]
+      const answered=parent && parent.question && !parent.answer && message.visibility!=='independent' && message.recipients.includes(parent.from)
+      this.ledger.commit(room.id,
+        ...(answered?[{kind:'mark' as const,id:parent.id,patch:{answer:message.id}}]:[]),
+        {kind:'post',message},{kind:'settings',patch:{turnsSinceHuman:0}})
     } else this.ledger.commit(room.id,{kind:'post',message})
     if (message.delivery==='interrupt') {
       for (const handle of message.recipients) {

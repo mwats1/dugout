@@ -5,7 +5,7 @@ import { useRoom, type Compose } from './state.ts'
 import { completing, leadingAddresses } from './address.ts'
 import { brief, IconButton, Option, Pop } from './ui.tsx'
 
-type Draft=Pick<Post,'to'|'body'|'visibility'|'delivery'> & {reply?:number; manual?:boolean}
+type Draft=Pick<Post,'to'|'body'|'visibility'|'delivery'> & {reply?:number; manual?:boolean; saved?:Draft}
 const blank=(hasSeats:boolean):Draft=>({to:hasSeats?['@all']:[],body:'',visibility:'room',delivery:'queue'})
 
 export function Composer({request}:{request?:Compose}) {
@@ -30,8 +30,15 @@ export function Composer({request}:{request?:Compose}) {
 
   useEffect(()=>{
     if(request) {
-      set(d=>({...d,manual:true,to:request.to,reply:request.reply?.id,visibility:request.reply?.visibility==='direct'?'direct':'room',
-        body:request.quote?([d.body,request.quote].filter(Boolean).join('\n\n')):d.body}))
+      set(d=>({
+        manual:true,to:request.to,reply:request.reply?.id,
+        delivery:'queue',visibility:request.reply?.visibility==='direct'?'direct':'room',
+        body:request.quote || '',
+        // Keep the complete old draft, including its recipients and visibility.
+        // Never splice unsent text into a new handoff or comparison.
+        saved:d.body.trim()?d:d.saved,
+      }))
+      setCursor(undefined)
       editor.current?.focus()
     }
   },[request])
@@ -64,7 +71,7 @@ export function Composer({request}:{request?:Compose}) {
     if(unknown) return toast('Nobody matches '+unknown+'. Check the lineup.')
     busy(true)
     const sent=await act({type:'post',body,to:targets,visibility,delivery,replyTo:reply?.id})
-    if(sent) {set(blank(!!participants.length));setCursor(undefined)}
+    if(sent) {set(draft.saved ?? blank(!!participants.length));setCursor(undefined)}
     busy(false)
     requestAnimationFrame(()=>editor.current?.focus())
   }
@@ -94,6 +101,10 @@ export function Composer({request}:{request?:Compose}) {
       {!!choices.length&&<div className="menu suggest">
         {choices.map((a,i)=><button key={a} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(a)}
           className={'option '+(i===highlight?'selected':'')}>{a[0]==='#'?<Hash/>:<User/>}{a}</button>)}
+      </div>}
+      {draft.saved&&<div className="quote saved-draft">
+        <span>Previous draft saved</span>
+        <button onClick={()=>{set(draft.saved!);setCursor(undefined);editor.current?.focus()}}>Discard &amp; restore</button>
       </div>}
       {reply&&<div className="quote"><CornerDownRight/>{displayName(reply.from)}<span>{brief(reply.body)}</span>
         <IconButton label="Cancel reply" onClick={()=>update({reply:undefined})}><X/></IconButton></div>}

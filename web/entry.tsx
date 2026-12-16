@@ -23,7 +23,10 @@ function App(){
   const [right,setRight]=useState(false)
   const [collapsed,setCollapsed]=useState(false)
   const [seat,setSeat]=useState<string>()
-  const [compose,setCompose]=useState<Compose>()
+  const [compose,setCompose]=useState<(Compose & {roomId:string})>()
+  // A compose action belongs to this room and is consumed once, even if the
+  // editor is later remounted on archive, restore or a change of room.
+  useEffect(()=>{if(compose) setCompose(undefined)},[compose])
   const room=data?.room
   const id=room?.id
 
@@ -79,7 +82,7 @@ function App(){
       </>:<p>Connecting to your rooms…</p>}</main>
 
   return <Context.Provider value={{...data,act,connected,toast,notice,standalone,select:room=>{select(room);setLeft(false);setModal(null)},open,inspect,jump,
-    compose:c=>{setRight(false);setModal(null);setCompose(c)}}}>
+    compose:c=>{setRight(false);setModal(null);if(id) setCompose({...c,roomId:id})}}}>
     <div className={`desk ${left?'show-left':''} ${right?'show-right':''} ${collapsed?'collapsed':''}`}>
       <button aria-label="Close side panel" tabIndex={-1} className="shade" onClick={()=>{setLeft(false);setRight(false)}}/>
       <Rail dark={dark} toggle={()=>setDark(!dark)} close={()=>setLeft(false)}/>
@@ -89,7 +92,7 @@ function App(){
           else setCollapsed(!collapsed)
         }}/>
         {!connected&&<div className="warning" role="status"><TriangleAlert/>Connection lost. Retrying…</div>}
-        <Chat key={room.id} compose={compose}/>
+        <Chat key={room.id} compose={compose?.roomId===room.id?compose:undefined}/>
       </main>:<main className="empty">
         <Brand/><h1>What are we working on?</h1>
         <p>Start with a project and a few agents, or play through a practice handoff.</p>

@@ -123,6 +123,22 @@ test('a peer can hand off, ask a human and await an answer without a message loo
   assert.deepEqual(room.turns.map(t=>t.handle),['red','blue','blue'])
 })
 
+test('a forwarded question is pending until a reply reaches the asker',async t=>{
+  const {act,post,room,done}=table(t,undefined,async(_,io)=>{
+    await io.tool({name:'room_ask_human',input:{question:'Keep this file?'}})
+    return ''
+  })
+  post('Check the repo',['@blue'])
+  await done(1)
+  act({type:'pause',value:true})
+  post('Any thoughts?',['@red'],{replyTo:2})
+  assert.equal(room.messages[1].answer,undefined)
+  post('Keep it',['@blue'],{visibility:'direct',replyTo:2})
+  assert.equal(room.messages[1].answer,4)
+  post('Especially the first paragraph',['@blue'],{visibility:'direct',replyTo:2})
+  assert.equal(room.messages[1].answer,4)
+})
+
 test('independent prompts get separate turns and no access to peer answers or subsequent posts',async t=>{
   const {room,act,post,done}=table(t,undefined,async(job,io)=>{
     if(!job.independent) return 'Regular'

@@ -86,11 +86,16 @@ test('independent replies can be compared, edited and given back to an original 
   await page.getByLabel('Write a message').fill('Think independently')
   await click(page,'Send message')
   await page.getByText(/Compare replies · 3\/3/).waitFor()
+  await click(page,'Visibility · room')
+  await page.locator('.menu').getByRole('button',{name:/^Direct/}).click()
+  await page.getByLabel('Write a message').fill('@atlas Unsent private note')
   await page.locator('.compare-link').click()
   await page.getByRole('dialog').getByText('Atlas',{exact:true}).click()
   await click(page,'Draft comparison')
   const text=await page.getByLabel('Write a message').inputValue()
   assert.ok(text.includes('Nova')&&text.includes('Moss')&&!text.includes('Atlas'))
+  assert.ok(!text.includes('Unsent private note'))
+  await page.getByText('Previous draft saved').waitFor()
   await click(page,'Recipients · Everyone')
   await page.locator('.menu').getByText('@nova',{exact:true}).click()
   await click(page,'Done')
@@ -99,6 +104,32 @@ test('independent replies can be compared, edited and given back to an original 
   assert.equal(room.turns.at(-1)?.handle,'nova')
   assert.deepEqual(room.messages.at(-1)?.recipients,['nova'])
   assert.equal(room.seats[0].session,'practice-nova')
+  await button(page,'Visibility · direct').waitFor()
+  assert.equal(await page.getByLabel('Write a message').inputValue(),'@atlas Unsent private note')
+  await button(page,'Recipients · @atlas').waitFor()
+  await click(page,'Dugout guide')
+  await click(page,'Fresh example')
+  await page.locator('.compare-link').waitFor({state:'detached'})
+  assert.equal(await page.getByLabel('Write a message').inputValue(),'')
+  await button(page,'Recipients · Everyone').waitFor()
+  assert.deepEqual(fixture.errors,[])
+})
+
+test('a reply to a question addresses the asker and resolves the pending decision',browser,async t=>{
+  const fixture=await openExample()
+  t.after(()=>fixture.close())
+  const page=await fixture.open(1280,720)
+  const room=fixture.app.engine.snapshot().room!
+  await click(page,'Pause room')
+  const question=page.locator('#m4')
+  await question.hover()
+  await question.getByRole('button',{name:'Reply',exact:true}).click()
+  await button(page,'Visibility · direct').waitFor()
+  await page.getByLabel('Write a message').fill('One play only')
+  await click(page,'Send message')
+  await question.getByText('Answered').waitFor()
+  assert.equal(room.messages[3].answer,5)
+  assert.deepEqual(room.messages[4].recipients,['atlas'])
   assert.deepEqual(fixture.errors,[])
 })
 
@@ -225,6 +256,10 @@ test('live text streams without reloading the room transcript and vanishes on co
   const preview=await start.promise
   preview('First response')
   await page.getByText('First response',{exact:true}).waitFor()
+  // The first preview may have ridden along in the POST refresh. Let the
+  // initial turn-start notification flush before measuring live-only changes.
+  preview('First update')
+  await page.getByText('First update',{exact:true}).waitFor()
   const baseline=snapshots
   for(let i=1;i<=4;i++) {
     preview('Stream chunk '+i)

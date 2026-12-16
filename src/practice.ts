@@ -3,7 +3,7 @@ import type { Message, Room } from './shared.ts'
 import { seatInput } from './schema.ts'
 import { addSeat, makeMessage, newTurn } from './inbox.ts'
 
-function wait(ms:number,_:undefined,{signal}:{signal:AbortSignal}) {
+function wait(ms:number,signal:AbortSignal) {
   return new Promise<void>((resolve,reject)=>{
     signal.throwIfAborted()
     const abort=()=>{clearTimeout(timer);reject(signal.reason)}
@@ -51,7 +51,7 @@ async function play(job:Job,io:Callbacks) {
   const last=packet.inbox.at(-1)!
   const body=last.body.toLowerCase()
   io.activity('Reading inbox')
-  await wait(650,undefined,{signal:io.signal})
+  await wait(650,io.signal)
   const review=packet.roster.find(s=>s.duties.includes('#review') && s.handle!=='@'+job.handle)
   if(job.independent) {
     if(job.handle==='moss') return 'I’d verify the distribution with a two-track playlist first. There’s exactly one legal opener after a loop.'
@@ -65,13 +65,13 @@ async function play(job:Job,io:Callbacks) {
       '```js\nfunction nextQueue(tracks, last) {\n  if (tracks.length < 2) '+rule+'\n  const q = shuffle([...tracks])\n'+
       '  if (q[0] === last) {\n    const j = 1 + Math.floor(Math.random() * (q.length - 1))\n    ;[q[0], q[j]] = [q[j], q[0]]\n  }\n  return q\n}\n```'
     io.activity('Drafting the example patch')
-    await wait(700,undefined,{signal:io.signal})
+    await wait(700,io.signal)
     await io.tool({name:'room_post',input:{to:review?['#review']:[],body:patch,visibility:'room',delivery:'queue'}})
     return ''
   }
   if(last.from==='@atlas' && last.body.includes('function nextQueue')) {
     io.activity('Checking the boundary cases')
-    await wait(550,undefined,{signal:io.signal})
+    await wait(550,io.signal)
     return 'The swap looks right for unique tracks. One follow-up for the test suite: two playlist entries can still point to the same song. I’d compare track IDs before we ship.'
   }
   if (/\bask (me|a question)|human input/.test(body)) {
