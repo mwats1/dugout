@@ -2,11 +2,15 @@ import type { Job, Callbacks } from '../runner.ts'
 import type { BridgeConfig } from './bridge.ts'
 import { Channel, type Program } from './process.ts'
 
-export async function claude(binary:Program,job:Job,cwd:string,bridge:BridgeConfig,io:Callbacks) {
-  const args=['--print','--verbose','--output-format','stream-json','--include-partial-messages',
-    '--permission-mode',job.independent?'plan':'manual','--permission-prompt-tool','mcp__dugout__dugout_permission',
+export function claudeArgs(bridge:BridgeConfig,independent=false) {
+  return ['--print','--verbose','--output-format','stream-json','--include-partial-messages',
+    '--permission-mode',independent?'plan':'manual','--permission-prompt-tool','mcp__dugout__dugout_permission',
     '--strict-mcp-config','--mcp-config',JSON.stringify({mcpServers:{dugout:bridge}}),
     '--allowedTools','mcp__dugout__room_post,mcp__dugout__room_roster,mcp__dugout__room_history,mcp__dugout__room_ask_human']
+}
+
+export async function claude(binary:Program,job:Job,cwd:string,bridge:BridgeConfig,io:Callbacks) {
+  const args=claudeArgs(bridge,job.independent)
   if(job.session) args.push('--resume',job.session)
   if(job.model) args.push('--model',job.model)
   const cli=new Channel(binary,args,cwd,io.signal)

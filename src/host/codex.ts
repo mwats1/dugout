@@ -2,6 +2,11 @@ import type { Job, Callbacks } from '../runner.ts'
 import type { BridgeConfig } from './bridge.ts'
 import { Channel, type Program } from './process.ts'
 
+export const codexOptions=(bridge:BridgeConfig,cwd:string,readOnly:boolean)=>({
+  cwd,approvalPolicy:'on-request',approvalsReviewer:'user',sandbox:readOnly?'read-only':'workspace-write',
+  config:{mcp_servers:{dugout:{...bridge,required:true,enabled:true}}},
+})
+
 export async function codex(binary:Program,job:Job,cwd:string,bridge:BridgeConfig,io:Callbacks) {
   const cli=new Channel(binary,['app-server','--stdio'],cwd,io.signal)
   let thread='', turn='', final='', preview='', deltaId=''
@@ -14,9 +19,8 @@ export async function codex(binary:Program,job:Job,cwd:string,bridge:BridgeConfi
         if (f.id===1) {
           cli.send({jsonrpc:'2.0',method:'initialized'})
           cli.request(2,job.session?'thread/resume':'thread/start',{
-            ...(job.session && {threadId:job.session,excludeTurns:true}), cwd, model:job.model||undefined,
-            approvalPolicy:'on-request', approvalsReviewer:'user', sandbox:job.independent?'read-only':'workspace-write',
-            config:{mcp_servers:{dugout:{...bridge,required:true,enabled:true}}},
+            ...codexOptions(bridge,cwd,job.independent),
+            ...(job.session && {threadId:job.session,excludeTurns:true}),model:job.model||undefined,
           })
         } else if (f.id===2) {
           thread=f.result.thread.id

@@ -12,9 +12,11 @@
     "playground": "node scripts/playground.ts",
     "build": "vite build",
     "check": "tsc --noEmit",
+    "doctor": "node src/doctor.ts",
+    "pretest": "npm run build && npm run playground",
     "test": "node --test --test-isolation=process tests/*.test.ts",
-    "verify": "npm run check && npm run build && npm run playground && npm test",
-    "format": "prettier --write src web tests vite.config.ts"
+    "verify": "npm run check && npm test",
+    "format": "prettier --write src web tests scripts vite.config.ts"
   },
   "repository": {
     "type": "git",
