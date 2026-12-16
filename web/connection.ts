@@ -58,10 +58,21 @@ export function useServer(){
           if(res.status===401){setLocked(true);return}
           if(!res.ok || !res.body) throw new Error()
           const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+          let buffer=''
           while(true) {
             const {done,value}=await reader.read()
             if(done) break
-            if(value.trim()!=='heartbeat') await refresh()
+            const lines=(buffer+value).split('\n')
+            buffer=lines.pop()!
+            if(lines.includes('change')) {
+              await refresh()
+              continue
+            }
+            for(const line of lines) {
+              if(line==='heartbeat'||!line) continue
+              const change=JSON.parse(line) as {id:string;live:Snapshot['live']}
+              setData(prev=>prev?.room?.id===change.id?{...prev,live:change.live}:prev)
+            }
           }
         } catch { /* reconnect after transient disconnect */ }
         if(controller.signal.aborted) return

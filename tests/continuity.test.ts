@@ -83,3 +83,33 @@ test('a project attached via the UI survives a restart without exposing unrelate
     assert.notEqual(next.token,app.token)
   } finally {await next.close()}
 })
+
+test('an unresponsive worker cannot overlap the interrupted writer or leave shutdown hanging',async t=>{
+  const end=Promise.withResolvers<string>()
+  const {room,engine,post,calls,done}=table(t,[seat('red')],async()=>end.promise)
+  engine.cancellationMs=30
+  post('write')
+  await until(()=>calls.length===1)
+  post('stop the edit',['@red'],{delivery:'interrupt'})
+  await done(1)
+  assert.match(room.seats[0].error!,/unconfirmed/)
+  assert.ok(room.seats[0].paused)
+  assert.deepEqual(mailbox(room,room.seats[0]).pending,[1,2])
+  assert.equal(calls.length,1)
+  await assert.rejects(calls[0].tool({name:'room_ask_human',input:{question:'late callback'}}),/turn ended/)
+  end.resolve('Discard this stale reply')
+  assert.equal(room.messages.length,2)
+})
+
+test('a stalled startup leaves mail available for manual recovery',async t=>{
+  const {room,engine,post,done}=table(t,[seat('red')])
+  engine.startupMs=20
+  engine.hosts.get('local')!.run=async(_job,io)=>new Promise(resolve=>{
+    io.signal.addEventListener('abort',()=>resolve('stale text'))
+  })
+  post('Inspect')
+  await done(1)
+  assert.equal(room.turns[0].status,'failed')
+  assert.match(room.seats[0].error!,/did not confirm/)
+  assert.deepEqual(mailbox(room,room.seats[0]).pending,[1])
+})

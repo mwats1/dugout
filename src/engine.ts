@@ -11,6 +11,8 @@ type Active = {
   turn: Turn
   live: Live
   activity: string[]
+  confirmed: boolean
+  timeout?: string
   requests: Map<string,{ permission: Permission; answer: (allow:boolean)=>void }>
 }
 
@@ -19,8 +21,11 @@ export class Engine {
   hosts = new Map<string,Runner>()
   running = new Map<string,Active>()
   changed: () => void = () => {}
+  liveChanged: (room:Room)=>void = ()=>this.changed()
   closing = false
   private scheduled = false
+  startupMs=120_000
+  cancellationMs=10_000
   constructor(ledger: Projection) {
     this.ledger=ledger
     ledger.changed = () => { this.changed(); this.schedule() }
@@ -54,6 +59,7 @@ export class Engine {
     return { rooms, room:current, hosts:[...this.hosts.values()].map(h=>h.info),
       live:active.map(a=>a.live), permissions:active.flatMap(a=>[...a.requests.values()].map(r=>r.permission)) }
   }
+  liveIn(room:Room) { return this.activeIn(room).map(a=>a.live) }
   private activeIn(room: Room) {
     return [...this.running.values()].filter(a=>a.room===room)
   }
@@ -193,7 +199,7 @@ export class Engine {
     const turn=newTurn(room,seat)
     this.ledger.commit(room.id,{kind:'start',turn})
     const a:Active={room, turn:room.turns[turn.id-1], controller:new AbortController(), requests:new Map(),
-      live:{ handle:seat.handle, status:'Starting', preview:'' }, activity:[]}
+      live:{ handle:seat.handle, status:'Starting', preview:'' }, activity:[],confirmed:false}
     this.running.set(key,a)
     void this.run(a,seat,runner)
   }
@@ -213,19 +219,20 @@ export class Engine {
         requireThat(session && (!seat.session || seat.session===session),'Session changed unexpectedly. Resume the original session to continue.')
         requireThat(!seat.cwd || cwd===seat.cwd,'The workspace moved. Restore it before continuing.')
         if (!seat.session) this.ledger.commit(room.id,{kind:'seat',handle:seat.handle,patch:{session,cwd}})
+        a.confirmed=true
         a.live.status='Working'
-        this.changed()
+        this.liveChanged(room)
       },
       activity:text=>{
         if(!valid()) return
         a.live.status=text.slice(0,180)
         if(a.activity.at(-1)!==a.live.status) a.activity=[...a.activity.slice(-29),a.live.status]
-        this.changed()
+        this.liveChanged(room)
       },
       preview:text=>{
         if (!valid()) return
         a.live.preview=text.slice(-2400)
-        this.changed()
+        this.liveChanged(room)
       },
       permission:(title,detail)=>new Promise(resolve=>{
         if (!valid()) return resolve(false)
@@ -246,17 +253,37 @@ export class Engine {
     const {handle,workspace,provider,model,session}=seat
     const blind=independent(room,turn)
     let result='', error=''
+    const startTimer=setTimeout(()=>{
+      if(a.confirmed) return
+      a.timeout='The provider did not confirm a session within two minutes. Check the CLI login before retrying.'
+      this.stop(a)
+    },this.startupMs)
+    // A worker can lose the cancellation request while the connection still looks alive.
+    // Keep the inbox and pause the seat rather than dispatching a second writer.
+    const grace=Promise.withResolvers<never>()
+    let stopTimer:ReturnType<typeof setTimeout>|undefined
+    a.controller.signal.addEventListener('abort',()=>{
+      clearTimeout(startTimer)
+      stopTimer=setTimeout(()=>{
+        a.timeout='Cancellation unconfirmed. Check the host and its working files before retrying.'
+        grace.reject(new Error(a.timeout))
+      },this.cancellationMs)
+    },{once:true})
     try {
-      result=(await runner.run({room:room.id,handle,workspace,provider,model,session,
-        independent:!!blind,prompt:compile(room,seat,turn)},this.callbacks(a,seat))).trim()
-      requireThat(seat.session, 'The provider did not confirm a session.')
+      const job=runner.run({room:room.id,handle,workspace,provider,model,session,
+        independent:!!blind,prompt:compile(room,seat,turn)},this.callbacks(a,seat))
+      result=(await Promise.race([job,grace.promise])).trim()
+      requireThat(a.confirmed && seat.session, 'The provider did not confirm a session.')
       requireThat(result || room.messages.some(m=>m.turn===turn.id), 'The session finished without a reply.')
     } catch(err) {
       error=(err instanceof Error ? err.message : String(err)).slice(0,1600) || 'Turn failed.'
     }
+    clearTimeout(startTimer)
+    clearTimeout(stopTimer)
+    if(a.timeout) error=a.timeout
     for (const r of a.requests.values()) r.answer(false)
     this.running.delete(this.key(room,handle))
-    const stopped=a.controller.signal.aborted && !this.closing
+    const stopped=a.controller.signal.aborted && !this.closing && !a.timeout
     if (this.closing) error='Server stopped during this turn. Check the workspace before retrying.'
     const finish={ kind:'turn' as const, id:turn.id, patch:{ end:Date.now(), activity:a.activity } }
     const commit=this.ledger.commit.bind(this.ledger,room.id)

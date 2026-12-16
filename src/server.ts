@@ -47,14 +47,29 @@ export async function serve(options:{
   engine.register(practice)
   const token=randomBytes(32).toString('base64url')
   const watchers=new Set<ServerResponse>()
+  function publish(line:string) {
+    for(const res of watchers) {
+      if(res.writableLength>512*1024) res.destroy()
+      else res.write(line+'\n')
+    }
+  }
+  // Saved changes invalidate the snapshot. Streaming text updates just the
+  // transient preview; avoid re-fetching an entire transcript on every token.
   let flush:NodeJS.Timeout|undefined
-  engine.changed=()=>{
+  let dirty=false
+  const live=new Set<string>()
+  function schedule() {
     flush??=setTimeout(()=>{
       flush=undefined
-      for(const res of watchers) res.write('change\n')
-    },55)
+      if(dirty) publish('change')
+      else for(const id of live) publish(JSON.stringify({id,live:engine.liveIn(engine.room(id))}))
+      dirty=false
+      live.clear()
+    },85)
   }
-  const heartbeat=setInterval(()=>{for(const res of watchers) res.write('heartbeat\n')},15000)
+  engine.changed=()=>{dirty=true;schedule()}
+  engine.liveChanged=room=>{live.add(room.id);schedule()}
+  const heartbeat=setInterval(()=>publish('heartbeat'),15000)
   const server=createServer(async (req,res)=>{
     res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'")
     res.setHeader('Referrer-Policy','no-referrer')

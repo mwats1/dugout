@@ -20,7 +20,6 @@ export function locate(name:'codex'|'claude'|'agy'): Program | undefined {
 }
 
 // Provider events vary by CLI version. Only adapters interpret this wire representation.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Frame = Record<string,any>
 
 export class Channel {
@@ -50,7 +49,11 @@ export class Channel {
     this.abort=()=>{
       if(this.cancel) this.cancel()
       else proc.kill()
-      this.hardStop=setTimeout(()=>proc.kill('SIGKILL'),1500)
+      this.hardStop=setTimeout(()=>{
+        proc.kill('SIGKILL')
+        // A descendant can keep the stdout pipe open after the provider exits.
+        this.lines.close()
+      },1500)
       this.hardStop.unref()
     }
     signal.addEventListener('abort',this.abort,{once:true})

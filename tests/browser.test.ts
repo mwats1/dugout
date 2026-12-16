@@ -193,3 +193,41 @@ test('workspace diff, manual routing and a real approval dialog work with an in-
   assert.match(await page.getByLabel('Write a message').inputValue(),/123abc/)
   assert.deepEqual(fixture.errors,[])
 })
+
+test('live text streams without reloading the room transcript and vanishes on completion',browser,async t=>{
+  const start=Promise.withResolvers<(text:string)=>void>()
+  const finish=Promise.withResolvers<string>()
+  const fixture=await openExample({
+    info:{name:'local',providers:['codex'],projects:[{path:'/sample',git:true}]},
+    async run(job,io){
+      io.ready(job.handle,'/sample')
+      io.signal.addEventListener('abort',()=>finish.resolve('Stopped'))
+      start.resolve(io.preview)
+      return finish.promise
+    },
+  })
+  t.after(()=>fixture.close())
+  const page=await fixture.open(1280,720)
+  let snapshots=0
+  page.on('request',r=>{if(r.url().includes('/api/snapshot')) snapshots++})
+  await click(page,'New room')
+  await page.getByLabel('Room name').fill('Stream')
+  await click(page,'Codex')
+  await click(page,'Create room')
+  await page.getByRole('heading',{name:'Stream',exact:true}).waitFor()
+  await page.getByLabel('Write a message').fill('Start')
+  await click(page,'Send message')
+  const preview=await start.promise
+  preview('First response')
+  await page.getByText('First response',{exact:true}).waitFor()
+  const baseline=snapshots
+  for(let i=1;i<=4;i++) {
+    preview('Stream chunk '+i)
+    await page.getByText('Stream chunk '+i,{exact:true}).waitFor()
+  }
+  assert.equal(snapshots,baseline)
+  finish.resolve('All done')
+  await page.getByText('All done',{exact:true}).waitFor()
+  assert.equal(await page.locator('.preview').count(),0)
+  assert.deepEqual(fixture.errors,[])
+})

@@ -80,9 +80,13 @@ export function acceptHosts(server:Server,engine:Engine,home:string) {
             unregister=engine.register({
               info:e.info,
               run:(job,io)=>new Promise((resolve,reject)=>{
+                if(ws.readyState!==WebSocket.OPEN) return reject(new Error('Host is disconnecting.'))
                 const id=randomUUID()
                 jobs.set(id,{io,resolve,reject})
-                io.signal.addEventListener('abort',()=>send(ws,{kind:'cancel',id}),{once:true})
+                io.signal.addEventListener('abort',()=>{
+                  send(ws,{kind:'cancel',id})
+                  setTimeout(()=>jobs.delete(id),engine.cancellationMs+1000).unref()
+                },{once:true})
                 send(ws,{kind:'run',id,job})
               }),
               inspect:(room,workspace)=>new Promise((resolve,reject)=>{
@@ -144,6 +148,7 @@ export function connectHost(origin:string,key:string,runner:Runner,onReady:()=>v
   const controllers=new Map<string,AbortController>()
   const replies=new Map<string,Response>()
   const request=(id:string,data:object)=>new Promise<unknown>((resolve,reject)=>{
+    if(controllers.get(id)?.signal.aborted || ws.readyState!==WebSocket.OPEN) return reject(new Error('Turn stopped.'))
     const call=randomUUID()
     replies.set(call,{id,resolve,reject})
     send(ws,{...data,id,call})
@@ -187,19 +192,24 @@ export function connectHost(origin:string,key:string,runner:Runner,onReady:()=>v
       if(e.kind!=='run' || controllers.has(id)) throw new Error('Invalid turn')
       const controller=new AbortController()
       controllers.set(id,controller)
+      let preview=''
+      let flush:NodeJS.Timeout|undefined
       try {
         const job:Job=jobSchema.parse(e.job)
         const text=await runner.run(job,{
           signal:controller.signal,
           ready:(session,cwd)=>send(ws,{kind:'ready',id,session,cwd}),
           activity:text=>send(ws,{kind:'activity',id,text}),
-          preview:text=>send(ws,{kind:'preview',id,text:text.slice(-2400)}),
+          preview:text=>{
+            preview=text.slice(-2400)
+            flush??=setTimeout(()=>{flush=undefined;send(ws,{kind:'preview',id,text:preview})},80)
+          },
           permission:async (title,detail)=>(await request(id,{kind:'permission',title,detail}))===true,
           tool:tool=>request(id,{kind:'tool',tool}),
         })
         send(ws,{kind:'done',id,text})
       } catch(err) { send(ws,{kind:'error',id,text:explain(err)}) }
-      finally { controllers.delete(id) }
+      finally { clearTimeout(flush);controllers.delete(id) }
     } catch { ws.close(1008,'Invalid turn request') }
   })
   return ws
