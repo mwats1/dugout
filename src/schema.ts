@@ -20,17 +20,19 @@ export const hostInfo = z.object({
     .max(100),
 })
 export const workspaceSchema = z.object({ path: folder, mode: z.enum(['worktree', 'folder']) })
+export const liveProvider = z.enum(['codex', 'claude', 'agy'])
+export const modelId = z
+  .string()
+  .trim()
+  .max(120)
+  .regex(/^[a-zA-Z0-9_./: +()-]*$/)
+export const modelChoice = z.object({ id: modelId.min(1), label: z.string().trim().min(1).max(150) })
 export const seatInput = z.object({
   handle,
   host: handle,
   workspace: workspaceSchema,
   provider: z.enum(providers),
-  model: z
-    .string()
-    .trim()
-    .max(120)
-    .regex(/^[a-zA-Z0-9_./: +()-]*$/)
-    .default(''),
+  model: modelId.default(''),
   duties: duties.default([]),
   context: context.default('addressed'),
   seed: z.union([z.enum(['none', 'pins', 'all']), z.array(id)]).default('none'),
@@ -72,6 +74,7 @@ export const action = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('example') }),
   z.object({ type: z.literal('project'), path: folder }),
+  z.object({ type: z.literal('models'), host: handle, provider: liveProvider }),
   z.object({ type: z.literal('inspect'), host: handle }),
   z.object({ type: z.literal('rename'), name: title }),
   z.object({ type: z.literal('archive'), value: z.boolean() }),

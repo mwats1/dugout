@@ -4,6 +4,7 @@ import { locate, type Program } from './process.ts'
 import { Workspaces } from './workspace.ts'
 import { openBridge } from './bridge.ts'
 import { codex } from './codex.ts'
+import { modelCatalog } from './models.ts'
 import { claude } from './claude.ts'
 import { agy } from './agy.ts'
 
@@ -25,6 +26,7 @@ export function localHost(
   const providers = (Object.keys(adapters) as CLI[]).filter((key) => programs[key])
   return {
     info: { name, projects, providers },
+    models: modelCatalog(programs),
     inspect: (room, workspace) => workspaces.inspect(room, workspace),
     async run(job, io) {
       const { provider } = job

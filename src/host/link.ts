@@ -4,8 +4,8 @@ import type { Server } from 'node:http'
 import { join } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
-import type { Changes } from '../shared.ts'
-import { handle, hostInfo, roomTool, workspaceSchema } from '../schema.ts'
+import type { Changes, ModelChoice } from '../shared.ts'
+import { handle, hostInfo, liveProvider, modelChoice, roomTool, workspaceSchema } from '../schema.ts'
 import { explain } from '../http.ts'
 import type { Engine } from '../engine.ts'
 import type { Callbacks, Runner, Job } from '../runner.ts'
@@ -30,6 +30,12 @@ function authorized(home: string, host: string, header: string | undefined) {
 
 const event = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hello'), info: hostInfo }),
+  z.object({
+    kind: z.literal('models'),
+    id: z.string(),
+    models: z.array(modelChoice).max(200).optional(),
+    error: z.string().optional(),
+  }),
   z.object({
     kind: z.literal('changes'),
     id: z.string(),
@@ -69,6 +75,30 @@ const send = (socket: WebSocket, data: unknown) => {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
 }
 
+/** Bound human-initiated queries independently of any running turn. */
+function queries<T>(ws: WebSocket) {
+  const pending = new Map<string, (value?: T, error?: string) => void>()
+  return {
+    send: (request: object) =>
+      new Promise<T>((resolve, reject) => {
+        if (ws.readyState !== WebSocket.OPEN) return reject(new Error('Host is disconnecting.'))
+        const id = randomUUID()
+        const timeout = setTimeout(() => pending.get(id)?.(undefined, 'Host request timed out.'), 20000)
+        pending.set(id, (value, error) => {
+          pending.delete(id)
+          clearTimeout(timeout)
+          if (value !== undefined) resolve(value)
+          else reject(new Error(error || 'Host request failed.'))
+        })
+        send(ws, { ...request, id })
+      }),
+    finish: (id: string, value?: T, error?: string) => pending.get(id)?.(value, error),
+    close() {
+      for (const finish of pending.values()) finish(undefined, 'Host disconnected.')
+    },
+  }
+}
+
 /** The host opens an outbound link. A host key only authorizes that named worker. */
 export function acceptHosts(server: Server, engine: Engine, home: string) {
   const links = new WebSocketServer({ noServer: true, maxPayload: 2 ** 21 })
@@ -80,7 +110,8 @@ export function acceptHosts(server: Server, engine: Engine, home: string) {
     }
     links.handleUpgrade(req, socket, head, (ws) => {
       const jobs = new Map<string, Task>()
-      const inspections = new Map<string, (changes?: Changes, error?: string) => void>()
+      const inspections = queries<Changes>(ws)
+      const catalogs = queries<ModelChoice[]>(ws)
       let unregister: (() => void) | undefined
       let alive = true
       const ping = setInterval(() => {
@@ -98,7 +129,8 @@ export function acceptHosts(server: Server, engine: Engine, home: string) {
         for (const job of jobs.values())
           job.reject(new Error('Host disconnected. Check it before retrying.'))
         jobs.clear()
-        for (const finish of inspections.values()) finish(undefined, 'Host disconnected.')
+        inspections.close()
+        catalogs.close()
       })
       ws.on('message', async (data) => {
         try {
@@ -124,28 +156,19 @@ export function acceptHosts(server: Server, engine: Engine, home: string) {
                   )
                   send(ws, { kind: 'run', id, job })
                 }),
-              inspect: (room, workspace) =>
-                new Promise((resolve, reject) => {
-                  const id = randomUUID()
-                  const timeout = setTimeout(
-                    () => inspections.get(id)?.(undefined, 'Workspace inspection timed out.'),
-                    20000,
-                  )
-                  inspections.set(id, (changes, error) => {
-                    inspections.delete(id)
-                    clearTimeout(timeout)
-                    if (changes) resolve(changes)
-                    else reject(new Error(error || 'Workspace unavailable.'))
-                  })
-                  send(ws, { kind: 'inspect', id, room, workspace })
-                }),
+              inspect: (room, workspace) => inspections.send({ kind: 'inspect', room, workspace }),
+              models: (provider) => catalogs.send({ kind: 'models', provider }),
               close: () => ws.terminate(),
             })
             send(ws, { kind: 'registered' })
             return
           }
+          if (e.kind === 'models') {
+            catalogs.finish(e.id, e.models, e.error)
+            return
+          }
           if (e.kind === 'changes') {
-            inspections.get(e.id)?.(e.changes, e.error)
+            inspections.finish(e.id, e.changes, e.error)
             return
           }
           const task = jobs.get(e.id)
@@ -184,7 +207,7 @@ const jobSchema = z.object({
   room: z.string().uuid(),
   handle,
   workspace: workspaceSchema,
-  provider: z.enum(['codex', 'claude', 'agy']),
+  provider: liveProvider,
   model: z.string().max(120),
   session: z.string().min(1).max(300).optional(),
   prompt: z.string(),
@@ -247,6 +270,17 @@ export function connectHost(origin: string, key: string, runner: Runner, onReady
         return
       }
       const id = z.string().uuid().parse(e.id)
+      if (e.kind === 'models') {
+        const provider = liveProvider.parse(e.provider)
+        try {
+          if (!runner.models || !runner.info.providers.includes(provider)) throw new Error('Unavailable')
+          const models = await runner.models(provider)
+          send(ws, { kind: 'models', id, models })
+        } catch {
+          send(ws, { kind: 'models', id, error: 'The host could not list these models.' })
+        }
+        return
+      }
       if (e.kind === 'inspect') {
         try {
           if (!runner.inspect) throw new Error('This host cannot inspect changes.')

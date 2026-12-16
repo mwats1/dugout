@@ -31,6 +31,50 @@ async function layout(page: Page) {
   assert.deepEqual(clipped, [])
 }
 
+test(
+  'model picker suggests unique names, respects edits and never starts a turn',
+  browser,
+  async (t) => {
+    const fixture = await openExample()
+    t.after(() => fixture.close())
+    for (const mobile of [false, true]) {
+      const page = await fixture.open(mobile ? 390 : 1280, mobile ? 844 : 720, mobile)
+      if (mobile) await click(page, 'Show rooms')
+      await click(page, 'New room')
+      await page.getByLabel('Room name').fill('Models ' + mobile)
+      await click(page, 'Codex')
+      await click(page, 'Browse Codex models')
+      await page.getByText('Spruce 2.0').waitFor()
+      await layout(page)
+      const filter = page.getByLabel('Filter models')
+      await filter.fill('spruce')
+      await filter.press('Enter')
+      const handle = page.getByLabel('Handle', { exact: true })
+      assert.equal(await handle.inputValue(), 'spruce')
+      await click(page, 'Codex')
+      await button(page, 'Browse Codex models').last().click()
+      await page.getByText('Spruce 2.0').click()
+      assert.equal(await handle.last().inputValue(), 'spruce-2')
+      await handle.last().fill('echo')
+      await button(page, 'Browse Codex models').last().click()
+      await page.getByText('Reef 2.0').click()
+      assert.equal(await handle.last().inputValue(), 'echo')
+      await layout(page)
+      await click(page, 'Create room')
+      await page.getByRole('heading', { name: 'Models ' + mobile }).waitFor()
+      const created = Array.from(fixture.app.engine.ledger.rooms.values()).find(
+        (r) => r.name === 'Models ' + mobile,
+      )!
+      assert.deepEqual(
+        created.seats.map((s) => s.model),
+        ['gpt-2.0-spruce', 'gpt-2.0-reef'],
+      )
+      assert.equal(created.turns.length, 0)
+      assert.deepEqual(fixture.errors, [])
+    }
+  },
+)
+
 for (const mobile of [false, true]) {
   test(
     'interactive practice handoff, selective routing and late join at ' + (mobile ? '390px' : '1280px'),

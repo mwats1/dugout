@@ -321,8 +321,15 @@
   .edit-fields {
     flex-wrap: wrap;
   }
-  .member-edit label {
+  .member-edit label,
+  .model-field {
     min-width: 100px;
+  }
+  .model-field {
+    flex-basis: 135px;
+  }
+  .model-field label {
+    min-width: 0;
   }
   .select-project {
     gap: 6px;

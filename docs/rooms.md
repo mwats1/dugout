@@ -2,6 +2,8 @@
 
 A room is a team for one problem. Each handle has a provider, model choice, computer, workspace and session. The first addressed message starts the session. Subsequent requests resume that same ID. You can leave everyone unnamed beyond their handles, assign duties later and archive the room when the work is done.
 
+Open the arrow beside **Model** when setting up a team to query that host’s CLI. The host caches the list for five minutes. The query can contact the provider for its catalog and sends no chat prompt. You can always type the ID yourself. Choosing a model suggests a short handle, adding a number if needed. Editing the handle locks in your choice.
+
 ## A first live conversation
 
 In a disposable project, give two participants the handles `nova` and `moss`. Leave their duties blank. Ask both for **Independent replies**.

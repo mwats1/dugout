@@ -6,6 +6,9 @@ const socket = connectHost(
   process.env.DUGOUT_HOST_TOKEN!,
   {
     info: { name: 'spare', projects: [{ path: 'sample', git: false }], providers: ['agy'] },
+    async models() {
+      return [{ id: 'vendor-1', label: 'Sample on spare' }]
+    },
     async inspect(_room, workspace) {
       return {
         cwd: workspace.path,

@@ -37,6 +37,8 @@ Dugout starts installed executables without a shell. Provider CLIs choose authen
 | [Claude Code](../src/host/claude.ts) | [Print mode and streaming JSON](https://code.claude.com/docs/en/cli-reference) with `--resume` for the saved session. | Requests manual permission mode or plan mode for independent turns. Configures the room MCP server and a permission callback. |
 | [Antigravity](../src/host/agy.ts) | `agy acp --stdio --sandbox`. Uses [ACP session setup](https://agentclientprotocol.com/protocol/v1/session-setup) and [prompt turns](https://agentclientprotocol.com/protocol/v1/prompt-turn). Ignores old messages replayed during load. | Forwards single-use permission options. Independent turns rely on the no-edit instruction for files. |
 
+The [model picker](../src/host/models.ts) queries the selected host on demand. It uses Codex `model/list`, Claude Code’s control initialization and `agy models`. Only IDs and display labels go back to the client. A missing catalog leaves manual model entry available.
+
 Each adapter asks the provider to honor its settings. Existing CLI policies can already allow actions. Tool visibility, account capabilities and protocol details can vary between CLI versions. Dugout has no universal filesystem sandbox. Stop and interrupt are best-effort, and a process may already have launched other work. An unconfirmed stop pauses the participant for inspection.
 
 ## Development

@@ -36,6 +36,14 @@ export function locate(name: 'codex' | 'claude' | 'agy'): Program | undefined {
 // Provider events vary by CLI version. Only adapters interpret this wire representation.
 export type Frame = Record<string, any>
 
+export function providerEnv() {
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (/^DUGOUT_|^CODEX_THREAD_ID$|^CLAUDECODE$|^CLAUDE_CODE_ENTRYPOINT$/i.test(key)) delete env[key]
+  }
+  return env
+}
+
 export class Channel {
   private child
   private lines
@@ -49,10 +57,7 @@ export class Channel {
   constructor(program: Program, args: string[], cwd: string, signal: AbortSignal) {
     signal.throwIfAborted()
     this.signal = signal
-    const env = { ...process.env }
-    for (const key of Object.keys(env)) {
-      if (/^DUGOUT_|^CODEX_THREAD_ID$|^CLAUDECODE$|^CLAUDE_CODE_ENTRYPOINT$/.test(key)) delete env[key]
-    }
+    const env = providerEnv()
     const proc = spawn(program.file, [...program.args, ...args], {
       cwd,
       env,

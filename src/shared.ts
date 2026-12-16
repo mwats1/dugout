@@ -9,6 +9,7 @@ export const providerNames: Record<Provider, string> = {
 }
 export const AUTO_PAUSE = 12
 
+export type ModelChoice = { id: string; label: string }
 export type Project = { path: string; git: boolean; branch?: string }
 export type Changes = {
   cwd: string

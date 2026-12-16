@@ -197,6 +197,50 @@ input[type='checkbox'] {
 .member-edit input:not([type='checkbox']) {
   font-size: 13px;
 }
+.edit-fields > label {
+  min-width: 0;
+}
+.model-field {
+  flex: 1.4;
+  min-width: 0;
+  position: relative;
+}
+.model-field .icon {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 31px;
+  height: 31px;
+}
+.model-field input:not([type='checkbox']) {
+  padding-right: 33px;
+  text-overflow: ellipsis;
+}
+.model-picker {
+  scroll-margin-bottom: 80px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.model-picker .search-input {
+  display: block;
+}
+.model-picker .hint {
+  margin: 8px;
+}
+.model-list {
+  max-height: min(220px, 28vh);
+  overflow: auto;
+  margin-top: 4px;
+}
+.model-list .option {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.model-list .option[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--green);
+}
 .seed-list {
   max-height: 196px;
   overflow: auto;

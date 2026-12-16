@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Changes, Message, Project, Snapshot, Room } from '../src/shared.ts'
+import type { Changes, Message, ModelChoice, Project, Snapshot, Room } from '../src/shared.ts'
 import type { Action } from '../src/schema.ts'
 
 export type Modal =
@@ -15,7 +15,7 @@ export type Modal =
   | 'changes'
   | null
 export type Compose = { to: string[]; reply?: Message; quote?: string }
-export type Reply = { id: string; project?: Project; changes?: Changes }
+export type Reply = { id: string; project?: Project; changes?: Changes; models?: ModelChoice[] }
 
 export type Desk = Snapshot & {
   act: (command: Action) => Promise<Reply | null>

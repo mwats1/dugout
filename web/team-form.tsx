@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Check, ChevronRight, FolderPlus, GitBranch, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, FolderPlus, GitBranch, Plus, X } from 'lucide-react'
 import {
   providerNames,
   suggestHandle,
@@ -10,9 +10,22 @@ import {
 } from '../src/shared.ts'
 import { useDesk } from './state.ts'
 import { Avatar } from './art.tsx'
+import { ModelPicker } from './model-picker.tsx'
 import { brief, IconButton } from './ui.tsx'
 
-type Member = { provider: Provider; handle: string; model: string; duties: string }
+type Member = { provider: Provider; handle: string; model: string; duties: string; named?: boolean }
+
+// Prefer the model's own name over family, version and effort tokens. This is
+// only a suggestion during setup. A manually edited handle always wins.
+function nickname(model: string, provider: Provider) {
+  const parts = model.toLowerCase().split(/[^a-z0-9]+/)
+  const name = parts.find(
+    (s) =>
+      /^[a-z]/.test(s) &&
+      !['gpt', 'claude', 'gemini', 'low', 'medium', 'high', 'xhigh', 'max'].includes(s),
+  )
+  return name || model.trim() || provider
+}
 type Seed = 'none' | 'all' | 'pins' | 'selected'
 const choices: Provider[] = ['codex', 'claude', 'agy']
 function tags(value: string) {
@@ -32,6 +45,7 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
   const [adding, setAdding] = useState(false)
   const [path, setPath] = useState('')
   const [members, setMembers] = useState<Member[]>([])
+  const [picker, browse] = useState<number>()
   const [seed, setSeed] = useState<Seed>('none')
   const [picked, setPicked] = useState<number[]>([])
   const [context, setContext] = useState<Seat['context']>('addressed')
@@ -52,6 +66,7 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
   ).length
 
   function reset() {
+    browse(undefined)
     setMembers([])
     setAdding(false)
     setPath('')
@@ -60,7 +75,8 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
     warn('')
   }
   function add(provider: Provider) {
-    const taken = [...existing, ...members].map((s) => s.handle)
+    browse(undefined)
+    const taken = [...existing, ...(joining ? [] : members)].map((s) => s.handle)
     const base =
       provider === 'demo'
         ? ['nova', 'moss', 'atlas', 'kit', 'pip', 'umi'].find((n) => !taken.includes(n)) || 'guest'
@@ -69,6 +85,11 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
     setMembers(joining ? [member] : [...members, member])
   }
   function edit(index: number, patch: Partial<Member>) {
+    const member = members[index]
+    if (patch.model !== undefined && !member.named) {
+      const taken = [...existing, ...members.filter((_, i) => i !== index)].map((s) => s.handle)
+      patch.handle = suggestHandle(nickname(patch.model, member.provider), taken)
+    }
     setMembers(members.map((m, i) => (i === index ? { ...m, ...patch } : m)))
   }
   async function register() {
@@ -98,7 +119,9 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
         return warn('Use letters, digits and hyphens for duties.')
     }
     const seats = members.map((m) => ({
-      ...m,
+      handle: m.handle,
+      provider: m.provider,
+      model: m.model,
       host: host.name,
       workspace,
       duties: tags(m.duties),
@@ -174,7 +197,7 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
                   .filter((h) => h.name !== 'practice')
                   .map((h) => (
                     <option value={h.name} key={h.name}>
-                      {h.name === 'local' ? 'This computer' : h.name}
+                      {h.name === 'local' ? 'Local' : h.name}
                     </option>
                   ))}
               </select>
@@ -292,7 +315,10 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
             <strong>{providerNames[m.provider]}</strong>
             <IconButton
               label={'Remove ' + m.handle}
-              onClick={() => setMembers(members.filter((_, j) => j !== i))}
+              onClick={() => {
+                browse(undefined)
+                setMembers(members.filter((_, j) => j !== i))
+              }}
             >
               <X />
             </IconButton>
@@ -305,19 +331,31 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
                 pattern="[a-z0-9][a-z0-9\-]*"
                 maxLength={31}
                 value={m.handle}
-                onChange={(e) => edit(i, { handle: e.target.value.toLowerCase().replace(/^@/, '') })}
+                onChange={(e) =>
+                  edit(i, { handle: e.target.value.toLowerCase().replace(/^@/, ''), named: true })
+                }
               />
             </label>
             {!demo && (
-              <label>
-                Model
-                <input
-                  value={m.model}
-                  placeholder="CLI default"
-                  maxLength={120}
-                  onChange={(e) => edit(i, { model: e.target.value })}
-                />
-              </label>
+              <div className="model-field">
+                <label>
+                  Model
+                  <input
+                    value={m.model}
+                    placeholder="CLI default"
+                    maxLength={120}
+                    title={m.model || 'Use the CLI default or choose a model'}
+                    onChange={(e) => edit(i, { model: e.target.value })}
+                  />
+                </label>
+                <IconButton
+                  label={'Browse ' + providerNames[m.provider] + ' models'}
+                  aria-expanded={picker === i}
+                  onClick={() => browse(picker === i ? undefined : i)}
+                >
+                  <ChevronDown size={16} />
+                </IconButton>
+              </div>
             )}
             <label>
               Duties
@@ -328,6 +366,19 @@ export function TeamForm({ joining, close }: { joining: boolean; close: () => vo
               />
             </label>
           </div>
+          {picker === i && m.provider !== 'demo' && (
+            <ModelPicker
+              key={m.provider + machine}
+              host={machine}
+              provider={m.provider}
+              value={m.model}
+              pick={(id) => {
+                edit(i, { model: id })
+                browse(undefined)
+              }}
+              close={() => browse(undefined)}
+            />
+          )}
         </div>
       ))}
       {joining && (

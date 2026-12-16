@@ -44,7 +44,7 @@ Start Dugout with a trusted checkout or add one with the folder button in **New 
 npm start -- ../your-project
 ```
 
-- Choose **Live agents** and add any mix of Codex, Claude Code and Antigravity. The corresponding CLI must be on the host’s PATH and signed in. Leave the model blank for its default. `npm run doctor` checks the installed protocols without submitting a model prompt.
+- Choose **Live agents** and add any mix of Codex, Claude Code and Antigravity. The corresponding CLI must be on the host’s PATH and signed in. Use the arrow in **Model** to browse choices on that host, enter a model ID, or leave it blank for the CLI default. `npm run doctor` checks the installed protocols without submitting a model prompt.
 - Give each participant a handle. Two copies of the same provider get separate sessions. Optional duties like `#build` and `#review` can change hands in **Settings**.
 - The first request opens a shared Git worktree for this room on this host, starting at the current commit. Uncommitted edits stay in your original checkout. Selecting the existing folder lets agents work directly there. Click **Workspace** to inspect changes.
 - Start a message with `@nova` or `#review` to route it. An explicit recipient pick takes precedence. Use **Quiet note** for a decision that should wake nobody.

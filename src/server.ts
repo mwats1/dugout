@@ -129,6 +129,15 @@ export async function serve(options: {
             ledger.commit(r.id, { kind: 'create', room: r })
             return json(res, { id: r.id })
           }
+          if (cmd.type === 'models') {
+            const host = engine.hosts.get(cmd.host)
+            requireThat(
+              host?.models && host.info.providers.includes(cmd.provider),
+              'Provider not available on this host.',
+            )
+            const models = await host.models(cmd.provider)
+            return json(res, { id, models })
+          }
           if (cmd.type === 'inspect') {
             const room = engine.room(id)
             const seat = room.seats.find((s) => s.host === cmd.host && s.cwd)

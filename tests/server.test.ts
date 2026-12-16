@@ -98,6 +98,19 @@ test(
     })
     const [ready] = await once(worker, 'message')
     assert.equal(ready, 'ready')
+    const catalog = await fetch(url + '/api/action', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ type: 'models', host: 'spare', provider: 'agy' }),
+    })
+    assert.deepEqual((await catalog.json()).models, [{ id: 'vendor-1', label: 'Sample on spare' }])
+    const unsupported = await fetch(url + '/api/action', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ type: 'models', host: 'spare', provider: 'codex' }),
+    })
+    assert.equal(unsupported.status, 400)
+    assert.equal(engine.running.size, 0)
     const id = engine.execute(
       '',
       action.parse({

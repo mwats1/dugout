@@ -17,6 +17,14 @@ try {
       await page.screenshot({ path: '.scratch/' + n + '.png' })
     }
     await save(name)
+    if (name === 'mobile') {
+      await page.getByRole('button', { name: 'Show rooms' }).click()
+      await page.getByRole('button', { name: 'New room' }).click()
+      await page.getByRole('button', { name: 'Codex' }).click()
+      await page.getByRole('button', { name: 'Browse Codex models' }).click()
+      await page.getByText('Spruce 2.0').waitFor()
+      await save('mobile-models')
+    }
     if (name === 'wide') {
       await page.getByRole('button', { name: 'Dark theme' }).click()
       await save('dark')
@@ -27,6 +35,9 @@ try {
       await page.getByRole('button', { name: 'Codex' }).click()
       await page.getByRole('button', { name: 'Claude Code' }).click()
       await save('create')
+      await page.getByRole('button', { name: 'Browse Codex models' }).click()
+      await page.getByText('Spruce 2.0').waitFor()
+      await save('models')
     }
   }
   const page = await fixture.open(1440, 840)

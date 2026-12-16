@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { realpath } from 'node:fs/promises'
 import { localHost } from '../src/host/local.ts'
+import { modelCatalog } from '../src/host/models.ts'
 import { openBridge } from '../src/host/bridge.ts'
 import type { Callbacks, Job } from '../src/runner.ts'
 import { temp } from './helpers.ts'
@@ -76,6 +77,25 @@ for (const provider of ['codex', 'claude', 'agy'] as const) {
     },
   )
 }
+
+test('model discovery keeps only distinct visible names and IDs and coalesces repeated requests', async () => {
+  const catalog = (name: string) => ({
+    file: process.execPath,
+    args: [fileURLToPath(new URL('./fixtures/catalog.ts', import.meta.url)), name],
+  })
+  const list = modelCatalog({ codex: catalog('codex'), claude: catalog('claude'), agy: catalog('agy') })
+  const [codex, claude, agy, again] = await Promise.all([
+    list('codex'),
+    list('claude'),
+    list('agy'),
+    list('codex'),
+  ])
+  assert.deepEqual(codex, [{ id: 'spruce-1', label: 'Spruce One' }])
+  assert.deepEqual(claude, [{ id: 'maple-2', label: 'Maple Two' }])
+  assert.deepEqual(agy, [{ id: 'lunar-high', label: 'Lunar (High)' }])
+  assert.equal(again, codex)
+  assert.deepEqual(await modelCatalog({})('codex'), [])
+})
 
 test('a stopped turn loses access to its private tool bridge', async () => {
   const controller = new AbortController()

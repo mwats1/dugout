@@ -25,11 +25,17 @@ export async function openExample(runner?: Runner) {
       providers: ['codex', 'claude', 'agy'],
       projects: [{ path: '/sample/project', git: true, branch: 'main' }],
     },
+    models: async () => [
+      { id: 'example-1', label: 'Example One' },
+      { id: 'gpt-2.0-spruce', label: 'Spruce 2.0' },
+      { id: 'gpt-2.0-reef', label: 'Reef 2.0' },
+    ],
     run: async () => {
       throw new Error('Only practice turns are allowed.')
     },
   }
   const app = await serve({ home, local, port: 0 })
+  const example = app.engine.snapshot().room!.id
   const browser = await chromium.launch({ executablePath: browserPath, headless: true })
   const errors: string[] = []
   async function open(width: number, height: number, touch = false) {
@@ -45,7 +51,7 @@ export async function openExample(runner?: Runner) {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
     })
-    await page.goto(app.url + '/#' + app.token)
+    await page.goto(app.url + '/?room=' + example + '#' + app.token)
     await page.getByRole('heading', { name: 'Smarter shuffle' }).waitFor()
     await settled(page)
     return page
