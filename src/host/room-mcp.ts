@@ -33,6 +33,7 @@ server.registerTool(
     description:
       'Retrieve a page of earlier messages visible to you, oldest first. Use before to go further back. Reading does not trigger a turn.',
     inputSchema: historyShape,
+    annotations: { readOnlyHint: true, openWorldHint: false },
   },
   (args) => relay('room_history', args),
 )
@@ -52,6 +53,7 @@ server.registerTool(
   {
     description: 'List current handles, providers, hosts, duties and pause state.',
     inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
   },
   () => relay('room_roster', {}),
 )

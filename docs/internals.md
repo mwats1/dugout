@@ -33,7 +33,7 @@ Dugout starts installed executables without a shell. Provider CLIs choose authen
 
 | Adapter | Turn and continuity | Permissions |
 | --- | --- | --- |
-| [Codex](../src/host/codex.ts) | [App Server](https://developers.openai.com/codex/app-server/) over stdio. Start or resume a thread, then start a turn. | Requests on-demand approval and workspace write access, or read-only for an independent turn. Forwards supported command and file approvals. |
+| [Codex](../src/host/codex.ts) | [App Server](https://developers.openai.com/codex/app-server/) over stdio. Start or resume a thread, then start a turn. | Requests on-demand approval and workspace write access, or read-only for an independent turn. Forwards supported command and file approvals. The four room tools have explicit [per-tool permission settings](https://developers.openai.com/codex/mcp/). |
 | [Claude Code](../src/host/claude.ts) | [Print mode and streaming JSON](https://code.claude.com/docs/en/cli-reference) with `--resume` for the saved session. | Requests manual permission mode or plan mode for independent turns. Configures the room MCP server and a permission callback. |
 | [Antigravity](../src/host/agy.ts) | `agy acp --stdio --sandbox`. Uses [ACP session setup](https://agentclientprotocol.com/protocol/v1/session-setup) and [prompt turns](https://agentclientprotocol.com/protocol/v1/prompt-turn). Ignores old messages replayed during load. | Forwards single-use permission options. Independent turns rely on the no-edit instruction for files. |
 

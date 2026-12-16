@@ -7,7 +7,23 @@ export const codexOptions = (bridge: BridgeConfig, cwd: string, readOnly: boolea
   approvalPolicy: 'on-request',
   approvalsReviewer: 'user',
   sandbox: readOnly ? 'read-only' : 'workspace-write',
-  config: { mcp_servers: { dugout: { ...bridge, required: true, enabled: true } } },
+  // Codex can otherwise elicit a second approval for every room post. Only
+  // this turn's private messaging server gets these four tool-level settings.
+  config: {
+    mcp_servers: {
+      dugout: {
+        ...bridge,
+        required: true,
+        enabled: true,
+        tools: {
+          room_roster: { approval_mode: 'approve' },
+          room_history: { approval_mode: 'approve' },
+          room_ask_human: { approval_mode: 'approve' },
+          room_post: { approval_mode: 'approve' },
+        },
+      },
+    },
+  },
 })
 
 export async function codex(

@@ -78,6 +78,14 @@ if (kind === 'claude') {
         assert.equal(p.sandbox, 'workspace-write')
         assert.equal(p.approvalsReviewer, 'user')
         assert.ok(p.config.mcp_servers.dugout.required)
+        assert.equal(p.approvalPolicy, 'on-request')
+        assert.deepEqual(Object.keys(p.config.mcp_servers), ['dugout'])
+        assert.deepEqual(p.config.mcp_servers.dugout.tools, {
+          room_post: { approval_mode: 'approve' },
+          room_history: { approval_mode: 'approve' },
+          room_roster: { approval_mode: 'approve' },
+          room_ask_human: { approval_mode: 'approve' },
+        })
         config = p.config.mcp_servers.dugout
         ack(f.id, { thread: { id } })
       } else if (f.method === 'turn/start') {
