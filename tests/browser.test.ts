@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
+import { mkdtemp,rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { serve } from '../src/server.ts'
+import { localHost } from '../src/host/local.ts'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright-core'
 import { browserPath, openExample, settled } from './browser-driver.ts'
@@ -229,5 +234,64 @@ test('live text streams without reloading the room transcript and vanishes on co
   finish.resolve('All done')
   await page.getByText('All done',{exact:true}).waitFor()
   assert.equal(await page.locator('.preview').count(),0)
+  assert.deepEqual(fixture.errors,[])
+})
+
+test('server restart rotates the private link and can reconnect in the original tab',browser,async()=>{
+  const home=await mkdtemp(join(tmpdir(),'dugout-restart-'))
+  const client=await chromium.launch({headless:true,executablePath:browserPath})
+  const local=localHost('local',home,[],{})
+  let app:Awaited<ReturnType<typeof serve>>|undefined
+  try{
+    app=await serve({home,local,port:0})
+    const page=await client.newPage()
+    page.setDefaultTimeout(6000)
+    await page.goto(app.url+'/#'+app.token)
+    await click(page,'Pause room')
+    await button(page,'Resume room').waitFor()
+    assert.equal(new URL(page.url()).hash,'')
+    await page.getByLabel('Write a message').fill('Keep this draft')
+    const port=Number(new URL(app.url).port)
+    await app.close()
+    app=undefined
+    app=await serve({home,local,port})
+    await page.getByRole('heading',{name:'Open your private link'}).waitFor()
+    await page.goto(app.url+'/#'+app.token)
+    await button(page,'Resume room').waitFor()
+    assert.equal(new URL(page.url()).hash,'')
+    assert.equal(await page.getByLabel('Write a message').inputValue(),'Keep this draft')
+  }finally{
+    await client.close()
+    await app?.close()
+    await rm(home,{recursive:true,force:true,maxRetries:5})
+  }
+})
+
+test('a benched participant can return with an intact session and a corrected inbox',browser,async t=>{
+  const fixture=await openExample()
+  t.after(()=>fixture.close())
+  const page=await fixture.open(1366,800)
+  await click(page,'Pause room')
+  await page.getByLabel('Write a message').fill('@moss Old plan')
+  await click(page,'Send message')
+  await page.getByTitle('Inspect moss inbox').click()
+  await click(page,'Dismiss request 5')
+  await page.locator('summary').filter({hasText:'Dismissed'}).click()
+  await click(page,'Restore request 5')
+  await click(page,'Settings')
+  await click(page,'Bench participant')
+  await button(page,'Return to lineup').waitFor()
+  await page.getByLabel('Write a message').fill('For the active lineup')
+  await click(page,'Send message')
+  await page.getByText('For the active lineup',{exact:true}).waitFor()
+  const room=fixture.app.engine.snapshot().room!
+  assert.deepEqual(room.messages.at(-1)?.recipients,['nova','atlas'])
+  await click(page,'Return to lineup')
+  await click(page,'Resume')
+  await click(page,'Inbox')
+  await click(page,'Step @moss')
+  await until(()=>room.turns.at(-1)?.status==='done')
+  assert.equal(room.seats[1].session,'practice-moss')
+  assert.deepEqual(room.turns.at(-1)?.inbox,[5])
   assert.deepEqual(fixture.errors,[])
 })

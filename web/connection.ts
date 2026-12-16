@@ -9,6 +9,11 @@ if(incoming) {
   sessionStorage.setItem(authKey,incoming)
   history.replaceState(null,'',location.pathname+location.search)
 }
+// Pasting the next startup link into an already open tab can be a same-document
+// navigation. Reboot the connection with the new fragment in that case too.
+window.addEventListener('hashchange',()=>{
+  if(location.hash.length>1) location.reload()
+})
 const token=sessionStorage.getItem(authKey)
 const auth={ Authorization:'Bearer '+token }
 const current=()=>new URLSearchParams(location.search).get('room') ?? ''
@@ -20,6 +25,7 @@ export function useServer(){
   const [notice,toast]=useState('')
   const id=useRef(current())
   const latest=useRef(0)
+  const stale=useRef(true)
   const timeout=useRef<number>(undefined)
   useEffect(()=>{
     clearTimeout(timeout.current)
@@ -36,8 +42,11 @@ export function useServer(){
       if(seq!==latest.current) return
       id.current=next.room?.id || ''
       setData(next)
+      stale.current=false
       setConnected(true)
-    } catch { setConnected(false) }
+    } catch {
+      if(seq===latest.current) {stale.current=true;setConnected(false)}
+    }
   }
 
   function select(room:string) {
@@ -64,7 +73,7 @@ export function useServer(){
             if(done) break
             const lines=(buffer+value).split('\n')
             buffer=lines.pop()!
-            if(lines.includes('change')) {
+            if(stale.current||lines.includes('change')) {
               await refresh()
               continue
             }
