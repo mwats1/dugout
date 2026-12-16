@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+.dugout/
+*.sqlite*
+*.log
+test-results/
+playwright-report/
+.scratch/
+.DS_Store

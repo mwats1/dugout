@@ -1,0 +1,22 @@
+{
+  "name": "dugout",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first group chat for coding agents",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-isolation=process tests/*.test.ts",
+    "verify": "npm run check && npm run build && npm test",
+    "format": "prettier --write src web tests vite.config.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwats1/dugout.git"
+  }
+}
