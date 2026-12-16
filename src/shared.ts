@@ -2,7 +2,10 @@
 export const providers = ['codex', 'claude', 'agy', 'demo'] as const
 export type Provider = (typeof providers)[number]
 export const providerNames: Record<Provider, string> = {
-  codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity', demo: 'Practice',
+  codex: 'Codex',
+  claude: 'Claude Code',
+  agy: 'Antigravity',
+  demo: 'Practice',
 }
 export const AUTO_PAUSE = 12
 
@@ -118,22 +121,28 @@ export function delivered(room: Room, seat: Seat) {
   const acted = new Set<number>()
   for (const t of room.turns) {
     if (t.handle !== seat.handle) continue
-    t.history.forEach(id => seen.add(id))
+    t.history.forEach((id) => seen.add(id))
     if (t.status === 'failed') continue
-    t.inbox.forEach(id => { acted.add(id); seen.add(id) })
-    t.background.forEach(id => seen.add(id))
+    t.inbox.forEach((id) => {
+      acted.add(id)
+      seen.add(id)
+    })
+    t.background.forEach((id) => seen.add(id))
   }
   return { seen, acted }
 }
 
 export function mailbox(room: Room, seat: Seat) {
   const { seen, acted } = delivered(room, seat)
-  const pending: number[] = [], context: number[] = []
+  const pending: number[] = [],
+    context: number[] = []
   for (const m of room.messages) {
     if (m.from === seat.handle || seat.dismissed?.includes(m.id) || !allowed(seat, m)) continue
     if (m.recipients.includes(seat.handle) && !acted.has(m.id)) pending.push(m.id)
-    else if (!seen.has(m.id) &&
-      (m.id <= seat.joinedAfter || seat.context === 'room' || (seat.context === 'pins' && m.pinned))) {
+    else if (
+      !seen.has(m.id) &&
+      (m.id <= seat.joinedAfter || seat.context === 'room' || (seat.context === 'pins' && m.pinned))
+    ) {
       context.push(m.id)
     }
   }
@@ -148,7 +157,11 @@ export function nextPacket(room: Room, seat: Seat): Packet {
   let budget = 48000
   for (const id of pending) {
     const m = room.messages[id - 1]
-    if (inbox.length && (m.visibility !== room.messages[inbox[0]-1].visibility || m.body.length > budget)) break
+    if (
+      inbox.length &&
+      (m.visibility !== room.messages[inbox[0] - 1].visibility || m.body.length > budget)
+    )
+      break
     inbox.push(id)
     budget -= m.body.length
     if (m.visibility === 'independent') break
@@ -156,11 +169,11 @@ export function nextPacket(room: Room, seat: Seat): Packet {
   const blind = inbox.length && room.messages[inbox[0] - 1].visibility === 'independent'
   // A reply can bring its visible parent along, even for an addressed-only seat.
   // A link never grants new access to a direct or pre-join message.
-  for(const id of inbox){
-    const parent=room.messages[id-1].replyTo
-    if(!parent || seen.has(parent) || context.includes(parent) || pending.includes(parent)) continue
-    const source=room.messages[parent-1]
-    if(source && source.from!==seat.handle && allowed(seat,source)) context.push(parent)
+  for (const id of inbox) {
+    const parent = room.messages[id - 1].replyTo
+    if (!parent || seen.has(parent) || context.includes(parent) || pending.includes(parent)) continue
+    const source = room.messages[parent - 1]
+    if (source && source.from !== seat.handle && allowed(seat, source)) context.push(parent)
   }
   for (const id of context.reverse()) {
     if (blind && id >= inbox[0]) continue
@@ -169,19 +182,29 @@ export function nextPacket(room: Room, seat: Seat): Packet {
     budget -= size
     background.unshift(id)
   }
-  return { inbox, background:background.sort((a,b)=>a-b) }
+  return { inbox, background: background.sort((a, b) => a - b) }
 }
 
-export function lineup(room:Room){ return room.seats.filter(s=>!s.benched) }
+export function lineup(room: Room) {
+  return room.seats.filter((s) => !s.benched)
+}
 
 export function addresses(room: Room) {
-  const active=lineup(room)
-  return ['@all', ...active.map(s => '@' + s.handle),
-    ...new Set(active.flatMap(s => s.duties.map(d => '#' + d)))]
+  const active = lineup(room)
+  return [
+    '@all',
+    ...active.map((s) => '@' + s.handle),
+    ...new Set(active.flatMap((s) => s.duties.map((d) => '#' + d))),
+  ]
 }
 
 export function suggestHandle(name: string, taken: string[]) {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24).replace(/^-|-$/g, '') || 'agent'
+  const base =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 24)
+      .replace(/^-|-$/g, '') || 'agent'
   let candidate = base
   let suffix = 2
   while (['all', 'you', ...taken].includes(candidate)) candidate = base + '-' + suffix++

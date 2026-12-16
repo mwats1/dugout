@@ -23,6 +23,6 @@ export type Callbacks = {
 export type Runner = {
   info: Host
   run: (job: Job, callbacks: Callbacks) => Promise<string>
-  inspect?: (room:string, workspace:Workspace) => Promise<Changes>
+  inspect?: (room: string, workspace: Workspace) => Promise<Changes>
   close?: () => void
 }

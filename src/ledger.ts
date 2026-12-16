@@ -17,10 +17,12 @@ export class Ledger extends Projection {
         ) STRICT;
         BEGIN EXCLUSIVE;
         COMMIT;`)
-    } catch(error) {
+    } catch (error) {
       this.db.close()
-      if(error instanceof Error && /locked|busy/i.test(error.message))
-        throw new Error('This data directory is in use. Close the other Dugout server or set DUGOUT_HOME.')
+      if (error instanceof Error && /locked|busy/i.test(error.message))
+        throw new Error(
+          'This data directory is in use. Close the other Dugout server or set DUGOUT_HOME.',
+        )
       throw error
     }
     for (const row of this.db.prepare('SELECT room,events FROM ledger ORDER BY seq').iterate()) {
@@ -28,8 +30,10 @@ export class Ledger extends Projection {
     }
     this.recover()
   }
-  protected append(id:string,events:string) {
+  protected append(id: string, events: string) {
     this.db.prepare('INSERT INTO ledger(room, events) VALUES(?, ?)').run(id, events)
   }
-  close() { this.db.close() }
+  close() {
+    this.db.close()
+  }
 }
