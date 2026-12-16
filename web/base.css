@@ -2,7 +2,7 @@
 :root{
   font:14px/1.5 'DM Sans Variable',system-ui,sans-serif;
   --mono:'JetBrains Mono',monospace;
-  --page:#fffefa;--card:#fff;--panel:#f8f8f3;--muted:#72766e;--faint:#858980;--ink:#202b28;--copy:#38423e;
+  --page:#fffefa;--card:#fff;--panel:#f8f8f3;--muted:#666d66;--faint:#6f756e;--ink:#202b28;--copy:#38423e;
   --sub:#57625e;--line:#e6e7df;--strong-line:#d8dcd3;--hover:#eff1e9;--green:#24634e;--pine:#194e3f;
   --tint:#eaf2ec;--warm:#fbf0df;--ochre:#996228;--danger:#a64029;--highlight:#ffedbc;
   --shadow:0 1px 2px #2c3b2e08,0 3px 9px #283a3106;

@@ -56,7 +56,7 @@ for(const mobile of [false,true]) {
     await page.getByText(/1 earlier message available/).waitFor()
     await layout(page)
     await click(page,'Add to room')
-    await click(page,'Inspect kit inbox')
+    await page.getByTitle('Inspect kit inbox').click()
     await page.getByText(/Next background · 1/).waitFor()
     assert.deepEqual(room.seats.at(-1)?.seed,[1])
     assert.equal(room.turns.length,5)

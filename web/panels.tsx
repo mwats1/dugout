@@ -89,12 +89,13 @@ function SeatRow({seat:s,index}:{seat:Seat;index:number}) {
   const waiting=permissions.some(x=>x.handle===s.handle)
   const status=s.benched?'Benched':waiting?'Approval':s.error?'Check turn':active?'Working':s.paused?'Paused':offline?'Offline':pending?'Queued':'Idle'
   return <div className="seat-row">
-    <button className="person" onClick={()=>inspect(s.handle)} aria-label={'Inspect '+s.handle+' inbox'}>
+    <button className="person" onClick={()=>inspect(s.handle)} title={'Inspect '+s.handle+' inbox'}>
       <div className="portrait"><Avatar name={s.handle} index={index} size={38}/><i className={'dot '+(waiting||s.error?'amber':active?'working':s.paused||offline?'':'online')}/></div>
       <span className="seat-copy">
         <span className="person-name">{displayName(s.handle)} {s.duties.length>0&&<span className="duty" title={s.duties.join(', ')}>#{s.duties[0]}</span>}</span>
         <small>{s.provider==='demo'?'Practice':s.model||providerNames[s.provider]} · {status}{pending?' · '+pending:''}</small>
       </span>
+      <span className="sr">Inspect inbox</span>
     </button>
     {!room.archived&&!s.benched&&<IconButton label={(s.paused?'Resume ':'Pause ')+s.handle} onClick={()=>act({type:'seat',handle:s.handle,paused:!s.paused})}>
       {s.paused?<Play/>:<Pause/>}</IconButton>}

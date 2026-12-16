@@ -17,7 +17,7 @@ try {
       await page.getByRole('button',{name:'Dark theme'}).click()
       await save('dark')
       await page.getByRole('button',{name:'Light theme'}).click()
-      await page.getByRole('button',{name:'Inspect moss inbox'}).click()
+      await page.getByTitle('Inspect moss inbox').click()
       await save('inbox')
       await page.getByRole('button',{name:'New room'}).click()
       await page.getByRole('button',{name:'Codex'}).click()
