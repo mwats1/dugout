@@ -70,6 +70,7 @@ export function TopBar({left,right}:{left:()=>void;right:()=>void}){
       <Pop label="Room options" trigger={<Ellipsis/>} align="right" className="icon">
         {close=><>
           <Option title="Search" icon={<Search/>} onClick={()=>{close();open('search')}}/>
+          {!r.practice&&<Option title="View changes" icon={<GitBranch/>} onClick={()=>{close();open('changes')}}/>}
           {!r.archived&&<Option title="Rename room" icon={<PenLine/>} onClick={()=>{close();open('rename')}}/>}
           <Option title="Export Markdown" detail="Includes direct messages" icon={<FileDown/>} onClick={()=>{close();save(r)}}/>
           {!r.archived&&<Option title="Archive room" icon={<Archive/>} onClick={()=>{close();open('archive')}}/>}
@@ -107,7 +108,7 @@ function WorkspaceList(){
   return <section className="workspace">
     <div className="eyebrow">Workspace</div>
     {spaces.map(s=><button key={s.host} className="project-card" title={s.cwd||s.workspace.path}
-      onClick={()=>open(room.practice?'guide':'hosts')}>
+      onClick={()=>open(room.practice?'guide':'changes',undefined,s.host)}>
       <span className="project-icon">{room.practice?<FlaskConical/>:s.workspace.mode==='worktree'?<GitBranch/>:<FolderGit2/>}</span>
       <span><strong>{basename(s.workspace.path)}</strong><small>{room.practice?'Scripted · No API calls':
         s.host+' · '+(hosts.find(h=>h.name===s.host)?s.workspace.mode==='worktree'?'Shared worktree':'Current folder':'Offline')}</small></span>

@@ -57,3 +57,16 @@ input[type=checkbox]{width:15px;height:15px;margin:2px 0 0;flex:none;accent-colo
 .host-list h3{display:flex;align-items:center;gap:8px}
 .path{display:block;font-size:12px;padding:10px;overflow-wrap:anywhere;color:var(--sub);background:var(--hover);border-radius:8px}
 .copy-path{display:flex;align-items:center;gap:6px}
+.changes .actions select{flex:1}
+.changes .path{flex:1;min-width:0}
+.changes .status-head{display:flex;gap:9px;align-items:center;overflow-wrap:anywhere}
+.file-list,.diff{font:12.5px/1.7 var(--mono);border:1px solid var(--line);border-radius:9px;background:var(--panel);overflow:auto;max-height:16vh;padding:8px 0}
+.file-list>div{padding:1px 12px;white-space:pre}
+.file-list span{display:inline-block;margin-right:12px;color:var(--green);font-weight:660}
+.diff{max-height:40vh;display:grid;grid-template-columns:minmax(max-content,1fr);tab-size:2}
+.diff span{padding:0 12px}
+.diff .added{background:#5cc98526;color:var(--green)}
+.diff .deleted{background:#ea6a5624;color:var(--danger)}
+.diff .hunk{background:var(--hover);color:var(--sub)}
+.diff .info{font-weight:650}
+.dialog-feedback{position:sticky;top:6px;z-index:3;color:var(--copy);padding:8px 13px;background:var(--tint);border-radius:8px;margin-bottom:8px;font-size:13px}

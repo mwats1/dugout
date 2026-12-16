@@ -1,4 +1,4 @@
-import type { Host, Provider, Workspace } from './shared.ts'
+import type { Changes, Host, Provider, Workspace } from './shared.ts'
 import type { Tool } from './schema.ts'
 
 /** No database, login material, or other participants' sessions cross the host boundary. */
@@ -23,5 +23,6 @@ export type Callbacks = {
 export type Runner = {
   info: Host
   run: (job: Job, callbacks: Callbacks) => Promise<string>
+  inspect?: (room:string, workspace:Workspace) => Promise<Changes>
   close?: () => void
 }

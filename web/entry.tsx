@@ -17,6 +17,7 @@ function App(){
   const [dark,setDark]=useState(()=>localStorage.getItem('dugout.theme')==='dark')
   const [modal,setModal]=useState<Modal>(null)
   const [subject,setSubject]=useState<Message>()
+  const [workspaceHost,setWorkspaceHost]=useState<string>()
   const [left,setLeft]=useState(false)
   const [right,setRight]=useState(false)
   const [collapsed,setCollapsed]=useState(false)
@@ -25,7 +26,8 @@ function App(){
   const room=data?.room
   const id=room?.id
 
-  function open(name:Modal,m?:Message) {
+  function open(name:Modal,m?:Message,host?:string) {
+    setWorkspaceHost(host)
     setSubject(m)
     setModal(name)
     if(name) setLeft(false)
@@ -75,7 +77,7 @@ function App(){
       }}><input type="password" autoComplete="off" name="key" placeholder="Paste control link" required/><button className="primary">Connect</button></form>
       </>:<p>Connecting to your rooms…</p>}</main>
 
-  return <Context.Provider value={{...data,act,connected,toast,select:room=>{select(room);setLeft(false);setModal(null)},open,inspect,jump,
+  return <Context.Provider value={{...data,act,connected,toast,notice,select:room=>{select(room);setLeft(false);setModal(null)},open,inspect,jump,
     compose:c=>{setRight(false);setModal(null);setCompose(c)}}}>
     <div className={`desk ${left?'show-left':''} ${right?'show-right':''} ${collapsed?'collapsed':''}`}>
       <button aria-label="Close side panel" tabIndex={-1} className="shade" onClick={()=>{setLeft(false);setRight(false)}}/>
@@ -94,8 +96,8 @@ function App(){
           <button className="primary" onClick={()=>open('create')}><SquarePen/>New room</button></div>
       </main>}
       {room&&<Lineup key={room.id} seat={seat} back={()=>setSeat(undefined)} close={()=>setRight(false)}/>}
-      {modal&&<Modals modal={modal} subject={subject} close={()=>setModal(null)}/>}
-      {notice&&<div className="toast" role="alert">{notice}<IconButton label="Dismiss" onClick={()=>toast('')}><X/></IconButton></div>}
+      {modal&&<Modals modal={modal} subject={subject} workspaceHost={workspaceHost} close={()=>setModal(null)}/>}
+      {notice&&!modal&&<div className="toast" role="alert">{notice}<IconButton label="Dismiss" onClick={()=>toast('')}><X/></IconButton></div>}
     </div>
   </Context.Provider>
 }

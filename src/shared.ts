@@ -7,6 +7,14 @@ export const providerNames: Record<Provider, string> = {
 export const AUTO_PAUSE = 12
 
 export type Project = { path: string; git: boolean; branch?: string }
+export type Changes = {
+  cwd: string
+  branch?: string
+  head?: string
+  status: string[]
+  diff: string
+  truncated: boolean
+}
 export type Workspace = { path: string; mode: 'worktree' | 'folder' }
 export type Host = {
   name: string

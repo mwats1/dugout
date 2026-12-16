@@ -20,6 +20,7 @@ export function localHost(name:string,home:string,projects:Project[], programs:P
   const providers=(Object.keys(adapters) as CLI[]).filter(key=>programs[key])
   return {
     info:{ name, projects, providers },
+    inspect:(room,workspace)=>workspaces.inspect(room,workspace),
     async run(job,io) {
       const {provider}=job
       if(provider==='demo' || !programs[provider]) throw new Error('CLI unavailable. Check the host PATH and restart it.')

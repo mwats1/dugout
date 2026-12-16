@@ -3,6 +3,9 @@ import { roomTool } from '../../src/schema.ts'
 
 const socket=connectHost(process.argv[2],process.env.DUGOUT_HOST_TOKEN!,{
   info:{name:'spare',projects:[{path:'sample',git:false}],providers:['agy']},
+  async inspect(_room,workspace){
+    return {cwd:workspace.path,branch:'main',head:'abc123',status:[' M notes.md'],diff:'+example',truncated:false}
+  },
   async run(job,io){
     io.ready(job.session||'remote-session','sample')
     io.activity('Reading project')

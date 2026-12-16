@@ -86,6 +86,15 @@ export async function serve(options:{
             ledger.commit(r.id,{kind:'create',room:r})
             return json(res,{id:r.id})
           }
+          if(cmd.type==='inspect') {
+            const room=engine.room(id)
+            const seat=room.seats.find(s=>s.host===cmd.host && s.cwd)
+            const host=engine.hosts.get(cmd.host)
+            requireThat(seat && host?.inspect,'This workspace is not available. Start a turn on a connected host first.')
+            const changes=await host.inspect(room.id,seat.workspace)
+            requireThat(changes.cwd===seat.cwd,'Workspace changed. Check the host before continuing.')
+            return json(res,{id,changes})
+          }
           if(cmd.type==='project') {
             const project=await projectAt(cmd.path)
             const {projects}=options.local.info

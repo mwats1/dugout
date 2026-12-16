@@ -4,7 +4,8 @@ import type { Server } from 'node:http'
 import { join } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
-import { handle, hostInfo, roomTool } from '../schema.ts'
+import type { Changes } from '../shared.ts'
+import { handle, hostInfo, roomTool, workspaceSchema } from '../schema.ts'
 import { explain } from '../http.ts'
 import type { Engine } from '../engine.ts'
 import type { Callbacks, Runner, Job } from '../runner.ts'
@@ -27,6 +28,9 @@ function authorized(home:string,host:string,header:string|undefined) {
 
 const event=z.discriminatedUnion('kind',[
   z.object({kind:z.literal('hello'), info:hostInfo}),
+  z.object({kind:z.literal('changes'), id:z.string(), error:z.string().optional(), changes:z.object({
+    cwd:z.string(),branch:z.string().optional(),head:z.string().optional(),status:z.array(z.string()),diff:z.string(),truncated:z.boolean()
+  }).optional()}),
   z.object({kind:z.literal('ready'),id:z.string(), session:z.string().min(1).max(300),cwd:z.string().max(4096)}),
   z.object({kind:z.literal('preview'),id:z.string(),text:z.string()}),
   z.object({kind:z.literal('activity'),id:z.string(),text:z.string()}),
@@ -51,6 +55,7 @@ export function acceptHosts(server:Server,engine:Engine,home:string) {
     }
     links.handleUpgrade(req,socket,head,ws=>{
       const jobs=new Map<string,Task>()
+      const inspections=new Map<string,(changes?:Changes,error?:string)=>void>()
       let unregister:(()=>void)|undefined
       let alive=true
       const ping=setInterval(()=>{
@@ -65,6 +70,7 @@ export function acceptHosts(server:Server,engine:Engine,home:string) {
         unregister?.()
         for (const job of jobs.values()) job.reject(new Error('Host disconnected. Check it before retrying.'))
         jobs.clear()
+        for(const finish of inspections.values()) finish(undefined,'Host disconnected.')
       })
       ws.on('message',async data=>{
         try {
@@ -79,9 +85,24 @@ export function acceptHosts(server:Server,engine:Engine,home:string) {
                 io.signal.addEventListener('abort',()=>send(ws,{kind:'cancel',id}),{once:true})
                 send(ws,{kind:'run',id,job})
               }),
+              inspect:(room,workspace)=>new Promise((resolve,reject)=>{
+                const id=randomUUID()
+                const timeout=setTimeout(()=>inspections.get(id)?.(undefined,'Workspace inspection timed out.'),20000)
+                inspections.set(id,(changes,error)=>{
+                  inspections.delete(id)
+                  clearTimeout(timeout)
+                  if(changes) resolve(changes)
+                  else reject(new Error(error||'Workspace unavailable.'))
+                })
+                send(ws,{kind:'inspect',id,room,workspace})
+              }),
               close:()=>ws.terminate(),
             })
             send(ws,{kind:'registered'})
+            return
+          }
+          if(e.kind==='changes') {
+            inspections.get(e.id)?.(e.changes,e.error)
             return
           }
           const task=jobs.get(e.id)
@@ -109,7 +130,7 @@ export function acceptHosts(server:Server,engine:Engine,home:string) {
 }
 
 const jobSchema=z.object({
-  room:z.string().uuid(),handle,workspace:z.object({path:z.string(),mode:z.enum(['folder','worktree'])}),
+  room:z.string().uuid(),handle,workspace:workspaceSchema,
   provider:z.enum(['codex','claude','agy']),model:z.string().max(120),
   session:z.string().min(1).max(300).optional(),prompt:z.string(),independent:z.boolean(),
 })
@@ -155,6 +176,14 @@ export function connectHost(origin:string,key:string,runner:Runner,onReady:()=>v
         return
       }
       const id=z.string().uuid().parse(e.id)
+      if(e.kind==='inspect') {
+        try {
+          if(!runner.inspect) throw new Error('This host cannot inspect changes.')
+          const changes=await runner.inspect(z.string().uuid().parse(e.room),workspaceSchema.parse(e.workspace))
+          send(ws,{kind:'changes',id,changes})
+        } catch(err) {send(ws,{kind:'changes',id,error:explain(err)})}
+        return
+      }
       if(e.kind!=='run' || controllers.has(id)) throw new Error('Invalid turn')
       const controller=new AbortController()
       controllers.set(id,controller)

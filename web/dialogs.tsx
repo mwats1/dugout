@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Copy, CornerDownRight, FlaskConical, GitCompareArrows, MessageCircle, Monitor, Search } from 'lucide-react'
 import { allowed, delivered, displayName, providerNames, type Message } from '../src/shared.ts'
 import { useDesk, useRoom, type Modal } from './state.ts'
+import { ChangeView } from './changes.tsx'
 import { TeamForm } from './team-form.tsx'
 import { brief, Clock, Dialog, IconButton } from './ui.tsx'
 import { Avatar } from './art.tsx'
@@ -106,14 +107,16 @@ function Compare({m}:{m:Message}){
   </div>
 }
 
-export function Modals({modal,subject,close}:{modal:Exclude<Modal,null>;subject?:Message;close:()=>void}){
-  const {room,act,live}=useDesk()
+export function Modals({modal,subject,workspaceHost,close}:{modal:Exclude<Modal,null>;subject?:Message;workspaceHost?:string;close:()=>void}){
+  const {room,act,live,notice}=useDesk()
   const [name,set]=useState(room?.name||'')
   const names:Record<Exclude<Modal,null>,string>={
     create:'New room',join:'Add participant',guide:'Dugout guide',hosts:'Connected hosts',search:'Search',rename:'Rename room',
-    archive:'Archive room?',receipts:'Delivery details',compare:'Independent replies',
+    changes:'Workspace changes',archive:'Archive room?',receipts:'Delivery details',compare:'Independent replies',
   }
-  return <Dialog title={names[modal]} onClose={close} wide={modal==='compare'}>
+  return <Dialog title={names[modal]} onClose={close} wide={modal==='compare'||modal==='changes'}>
+    {notice&&<p className="dialog-feedback" role="status">{notice}</p>}
+    {modal==='changes'&&<ChangeView initial={workspaceHost}/>}
     {(modal==='create'||modal==='join')&&<TeamForm joining={modal==='join'} close={close}/>}
     {modal==='search'&&<SearchBox/>}
     {modal==='hosts'&&<Hosts/>}

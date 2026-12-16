@@ -12,10 +12,11 @@ export const hostInfo = z.object({
   providers: z.array(z.enum(providers)),
   projects: z.array(z.object({ path: folder, git: z.boolean(), branch: z.string().optional() })).max(100),
 })
+export const workspaceSchema=z.object({ path:folder, mode:z.enum(['worktree','folder']) })
 export const seatInput = z.object({
   handle,
   host: handle,
-  workspace: z.object({ path: folder, mode: z.enum(['worktree','folder']) }),
+  workspace: workspaceSchema,
   provider: z.enum(providers),
   model: z.string().trim().max(120).regex(/^[a-zA-Z0-9_./: +()-]*$/).default(''),
   duties: duties.default([]),
@@ -52,6 +53,7 @@ export const action = z.discriminatedUnion('type', [
     seats: z.array(seatInput).max(16).default([]) }),
   z.object({ type: z.literal('example') }),
   z.object({ type: z.literal('project'), path: folder }),
+  z.object({ type:z.literal('inspect'),host:handle }),
   z.object({ type: z.literal('rename'), name: title }),
   z.object({ type: z.literal('archive'), value: z.boolean() }),
   z.object({ type: z.literal('pause'), value: z.boolean() }),
