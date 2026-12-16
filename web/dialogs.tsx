@@ -6,6 +6,7 @@ import { ChangeView } from './changes.tsx'
 import { TeamForm } from './team-form.tsx'
 import { brief, Clock, Dialog, IconButton } from './ui.tsx'
 import { Avatar } from './art.tsx'
+import { MessageBody } from './markdown.tsx'
 
 function Guide(){
   const {act,open,standalone}=useDesk()
@@ -94,14 +95,19 @@ function Compare({m}:{m:Message}){
     <div className="compare">
       {m.recipients.map(name=>{
         const reply=replies.find(r=>r.from===name)
+        const index=room.seats.findIndex(s=>s.handle===name)
+        const active=!room.seats[index]?.benched
         return <section key={name}><label className="checkbox">
           <input type="checkbox" checked={!!reply&&!skip.includes(name)} disabled={!reply}
             onChange={()=>set(skip.includes(name)?skip.filter(n=>n!==name):[...skip,name])}/>
-          {displayName(name)}</label>
-          <p>{reply?.body || 'Awaiting a reply'}</p></section>
+          <Avatar name={name} index={index} size={26}/><span>{displayName(name)}</span></label>
+          <div className="take">{reply?<MessageBody text={reply.body}/>:<p>Awaiting a reply</p>}</div>
+          {reply&&!room.archived&&active&&<button className="text-button" onClick={()=>compose({to:['@'+name],reply})}>
+            <CornerDownRight size={15}/>Follow up with {displayName(name)}</button>}
+          </section>
       })}
     </div>
-    <p className="hint">Selected answers will go into an editable room draft. Nothing gets sent until you choose who should compare them.</p>
+    <p className="hint">Follow up privately in the same session, or draft a comparison with the checked answers. You can edit either message before sending.</p>
     {!room.archived&&<footer className="actions"><button className="primary" disabled={!shared.length} onClick={()=>compose({
       to:['@all'],quote:['Compare these proposals. Where do they disagree, and what would you choose?',...shared.map(r=>displayName(r.from)+'\n'+r.body)].join('\n\n'),
     })}><GitCompareArrows/>Draft comparison</button></footer>}

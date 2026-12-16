@@ -1,6 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MessageBody } from './markdown.tsx'
 import {
   ArrowDown, ArrowRight, Bookmark, Check, ChevronRight, Copy, CornerDownRight, Ellipsis, Eye, EyeOff, GitCompareArrows, Hourglass,
   ListChecks, LockKeyhole, MessageCircleQuestion, Pause, Play, Reply, Send, Square, TriangleAlert, UserPlus, Zap,
@@ -10,26 +9,6 @@ import { useRoom, type Compose } from './state.ts'
 import { Avatar, ShuffleLab } from './art.tsx'
 import { brief, Clock, IconButton } from './ui.tsx'
 import { Composer } from './composer.tsx'
-
-function CopyCode({text}:{text:string}){
-  const [copied,set]=useState(false)
-  return <IconButton className="copy" label="Copy code" onClick={async ()=>{
-    await navigator.clipboard.writeText(text);set(true);setTimeout(()=>set(false),1700)
-  }}>{copied?<Check/>:<Copy/>}</IconButton>
-}
-
-const Body=memo(function Body({text}:{text:string}) {
-  return <div className="md"><Markdown remarkPlugins={[remarkGfm]} components={{
-    img:({alt})=><span>[{alt||'image'}]</span>,
-    a:({href,children})=>/^https?:\/\//.test(href || '')?<a target="_blank" href={href} rel="noreferrer noopener">{children}</a>:<span>{children}</span>,
-    pre:({node,children})=>{
-      const code=node?.children[0]
-      const value=code?.type==='element'?code.children[0]:null
-      return <div className="snippet"><pre>{children}</pre>{value?.type==='text'&&<CopyCode text={value.value}/>}</div>
-    },
-    table:({children})=><div className="scroll-table"><table>{children}</table></div>,
-  }}>{text}</Markdown></div>
-})
 
 function Question({m}:{m:Message}){
   const {act,room,jump}=useRoom()
@@ -80,7 +59,7 @@ function Row({m}:{m:Message}){
         <IconButton className="touch-tools" label="Message actions" aria-expanded={tools} onClick={()=>showTools(!tools)}><Ellipsis/></IconButton>
       </div>
       {parent&&parent.id<m.id-1&&<button onClick={()=>jump(parent.id)} className="parent"><CornerDownRight/>{displayName(parent.from)} · {brief(parent.body,78)}</button>}
-      <Body text={m.body}/>
+      <MessageBody text={m.body}/>
       {r.practice&&m.id===3&&m.from==='moss'&&m.body.includes('Try a few shuffles')&&<ShuffleLab/>}
       {m.question&&<Question m={m}/>}
       {m.visibility==='independent'&&<button className="compare-link" onClick={()=>open('compare',m)}><GitCompareArrows/>

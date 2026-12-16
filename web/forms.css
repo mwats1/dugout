@@ -52,7 +52,13 @@ input[type=checkbox]{width:15px;height:15px;margin:2px 0 0;flex:none;accent-colo
 .receipts small{color:var(--green)}
 .compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 .compare section{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--panel);max-height:42vh;overflow:auto}
-.compare p{white-space:pre-wrap;margin-top:14px}
+.compare section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.compare .checkbox{align-items:center;gap:7px;font-size:14px;overflow-wrap:anywhere}
+.compare .checkbox input{margin:0 0 0 auto;order:1}
+.compare .take{flex:1;min-height:54px;overflow:auto;overflow-wrap:anywhere}
+.compare .md{margin:0;font-size:14px}
+.compare .text-button{padding:0;justify-content:start;text-align:left;overflow-wrap:anywhere;min-height:26px}
+.compare .text-button svg{flex:none}
 .host-list section,.host-list>div{display:flex;flex-direction:column;gap:9px}
 .host-list h3{display:flex;align-items:center;gap:8px}
 .path{display:block;font-size:12px;padding:10px;overflow-wrap:anywhere;color:var(--sub);background:var(--hover);border-radius:8px}

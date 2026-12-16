@@ -5,7 +5,7 @@ const fixture=await openExample()
 await mkdir('.scratch',{recursive:true})
 try {
   for (const [name,width,height,touch] of [
-    ['wide',1440,920,false],['laptop',1280,720,false],['tablet',860,1000,false],['mobile',390,844,true],['small',320,580,true],
+    ['wide',1440,840,false],['laptop',1280,720,false],['tablet',860,1000,false],['mobile',390,844,true],['small',320,580,true],
   ] as const) {
     const page=await fixture.open(width,height,touch)
     const save=async (n:string)=>{
@@ -25,5 +25,14 @@ try {
       await save('create')
     }
   }
+  const page=await fixture.open(1440,840)
+  await page.getByRole('button',{name:'Visibility · room'}).click()
+  await page.getByText('Independent replies',{exact:false}).first().click()
+  await page.getByLabel('Write a message').fill('How would you fix the repeat without biasing the shuffle?')
+  await page.getByRole('button',{name:'Send message'}).click()
+  await page.getByText(/Compare replies · 3\/3/).waitFor()
+  await page.locator('.compare-link').click()
+  await settled(page)
+  await page.screenshot({path:'.scratch/compare.png'})
   console.log(fixture.errors)
 }finally{await fixture.close()}
