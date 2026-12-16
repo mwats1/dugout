@@ -5,7 +5,7 @@ import {
   PanelRight, Pause, PenLine, Play, Plus, Search, Square, StepForward, Sun, UserPlus, X,
 } from 'lucide-react'
 import { Avatar, Ballpark, Brand } from './art.tsx'
-import { AUTO_PAUSE, allowed, displayName, mailbox, nextPacket, providerNames, type Seat, type Room, type Message } from '../src/shared.ts'
+import { AUTO_PAUSE, allowed, displayName, lineup, mailbox, nextPacket, providerNames, type Seat, type Room, type Message } from '../src/shared.ts'
 import { useDesk, useRoom } from './state.ts'
 import { basename, brief, Clock, IconButton, Option, Pop } from './ui.tsx'
 
@@ -87,7 +87,7 @@ function SeatRow({seat:s,index}:{seat:Seat;index:number}) {
   const pending=mailbox(room,s).pending.length
   const offline=!hosts.some(h=>h.name===s.host)
   const waiting=permissions.some(x=>x.handle===s.handle)
-  const status=waiting?'Approval':s.error?'Check turn':active?'Working':s.paused?'Paused':offline?'Offline':pending?'Queued':'Idle'
+  const status=s.benched?'Benched':waiting?'Approval':s.error?'Check turn':active?'Working':s.paused?'Paused':offline?'Offline':pending?'Queued':'Idle'
   return <div className="seat-row">
     <button className="person" onClick={()=>inspect(s.handle)} aria-label={'Inspect '+s.handle+' inbox'}>
       <div className="portrait"><Avatar name={s.handle} index={index} size={38}/><i className={'dot '+(waiting||s.error?'amber':active?'working':s.paused||offline?'':'online')}/></div>
@@ -96,7 +96,7 @@ function SeatRow({seat:s,index}:{seat:Seat;index:number}) {
         <small>{s.provider==='demo'?'Practice':s.model||providerNames[s.provider]} · {status}{pending?' · '+pending:''}</small>
       </span>
     </button>
-    {!room.archived&&<IconButton label={(s.paused?'Resume ':'Pause ')+s.handle} onClick={()=>act({type:'seat',handle:s.handle,paused:!s.paused})}>
+    {!room.archived&&!s.benched&&<IconButton label={(s.paused?'Resume ':'Pause ')+s.handle} onClick={()=>act({type:'seat',handle:s.handle,paused:!s.paused})}>
       {s.paused?<Play/>:<Pause/>}</IconButton>}
   </div>
 }
@@ -143,7 +143,11 @@ function InboxView({s}:{s:Seat}){
       <Avatar name={s.handle} index={config} size={46}/>
       <div><h3>@{s.handle}</h3><small>{room.practice?'Scripted teammate':(s.model||providerNames[s.provider])+' · '+s.host}</small></div>
     </div>
-    {!room.archived&&<div className="actions compact">
+    {s.benched&&!room.archived&&<>
+      <button className="secondary" onClick={()=>act({type:'bench',handle:s.handle,value:false})}>Return to lineup</button>
+      <p className="hint">Benched participants receive no new requests. Returning leaves this inbox paused.</p>
+    </>}
+    {!room.archived&&!s.benched&&<div className="actions compact">
       <button className="secondary" onClick={()=>compose({to:['@'+s.handle]})}><MessageCircle/>Message</button>
       <button className="secondary" onClick={()=>act({type:'seat',handle:s.handle,paused:!s.paused})}>{s.paused?<Play/>:<Pause/>}{s.paused?'Resume':'Pause'}</button>
     </div>}
@@ -154,7 +158,17 @@ function InboxView({s}:{s:Seat}){
     {tab==='Inbox'&&<>
       <div className="eyebrow"><Inbox/>Waiting · {pending.length}</div>
       {!pending.length&&<p className="hint">No requests waiting.</p>}
-      {pending.map(id=><Peek key={id} m={room.messages[id-1]}/>)}
+      {pending.map(id=><div className="queue-entry" key={id}>
+        <Peek m={room.messages[id-1]}/>
+        {!room.archived&&<IconButton label={`Dismiss request ${id}`} onClick={()=>act({type:'dismiss',handle:s.handle,id,value:true})}><X/></IconButton>}
+      </div>)}
+      {!!s.dismissed?.length&&<details><summary>Dismissed · {s.dismissed.length}</summary>
+        <p className="hint">Messages stay in history. Restoring a request queues it again.</p>
+        {s.dismissed.map(id=><div className="queue-entry" key={id}>
+          <Peek m={room.messages[id-1]}/>
+          {!room.archived&&<IconButton label={`Restore request ${id}`} onClick={()=>act({type:'dismiss',handle:s.handle,id,value:false})}><ArchiveRestore/></IconButton>}
+        </div>)}
+      </details>}
       {room.paused&&!room.archived&&!!pending.length&&<button className="secondary" disabled={!online||s.paused||!!live.length}
         onClick={()=>act({type:'step',handle:s.handle})}><StepForward/>Step @{s.handle}</button>}
       <div className="eyebrow">Next background · {packet.background.length}</div>
@@ -194,6 +208,10 @@ function InboxView({s}:{s:Seat}){
       <p className="hint">Only addressed requests wake this session. Other room messages can be retrieved on demand.</p>
       <label>Workspace<code className="path">{s.cwd || s.workspace.path}</code></label>
       <button className="primary" disabled={room.archived}><Check/>Save changes</button>
+      {!room.archived&&!s.benched&&<div className="bench-action">
+        <button type="button" disabled={!!now} className="secondary" onClick={()=>act({type:'bench',handle:s.handle,value:true})}>Bench participant</button>
+        <p className="hint">Take this handle out of routing. You can bring the same session back later.</p>
+      </div>}
     </form>}
   </div>
 }
@@ -204,13 +222,16 @@ export function Lineup({seat,back,close}:{seat?:string;back:()=>void;close:()=>v
   const pins=room.messages.filter(m=>m.pinned)
   return <aside className="lineup" aria-label="Lineup">
     <header>
-      {selected?<button className="back" onClick={back}><ArrowLeft/>Lineup</button>:<><h2>Lineup</h2><span className="count">{room.seats.length}</span></>}
+      {selected?<button className="back" onClick={back}><ArrowLeft/>Lineup</button>:<><h2>Lineup</h2><span className="count">{lineup(room).length}</span></>}
       {!room.archived&&!selected&&<IconButton label="Invite to lineup" onClick={()=>open('join')}><UserPlus/></IconButton>}
       <IconButton label="Close lineup" className="tablet" onClick={close}><X/></IconButton>
     </header>
     {selected?<InboxView s={selected} key={selected.handle}/>:<>
       <section className="team">
-        {room.seats.map((s,i)=><SeatRow key={s.handle} seat={s} index={i}/>)}
+        {room.seats.map((s,i)=>!s.benched&&<SeatRow key={s.handle} seat={s} index={i}/>)}
+        {room.seats.some(s=>s.benched)&&<details className="bench"><summary>Bench · {room.seats.length-lineup(room).length}</summary>
+          {room.seats.map((s,i)=>s.benched&&<SeatRow key={s.handle} seat={s} index={i}/>)}
+        </details>}
         {!room.archived&&<button className="invite" onClick={()=>open('join')}><Plus/>Add participant</button>}
       </section>
       {room.paused&&!room.archived&&<section><strong>Room paused</strong>

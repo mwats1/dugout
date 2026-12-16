@@ -113,7 +113,7 @@ function Running(){
       <IconButton disabled={a.stopping} label={'Stop '+a.handle} onClick={()=>act({type:'stop',handle:a.handle})}><Square/></IconButton>
       {a.preview&&<div className="preview">{a.preview}</div>}
     </div>)}
-    {r.seats.filter(s=>s.error).map(s=><div key={s.handle} className="request">
+    {r.seats.filter(s=>s.error&&!s.benched).map(s=><div key={s.handle} className="request">
       <strong><TriangleAlert/>{displayName(s.handle)} paused</strong>
       <p>{s.error}</p>
       <div className="actions">

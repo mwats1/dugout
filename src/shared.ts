@@ -31,6 +31,8 @@ export type Seat = {
   duties: string[]
   context: 'addressed' | 'room' | 'pins'
   paused: boolean
+  benched?: boolean
+  dismissed?: number[]
   joinedAfter: number
   seed: number[]
   /** A failed resume must never silently change this ID. */
@@ -128,7 +130,7 @@ export function mailbox(room: Room, seat: Seat) {
   const { seen, acted } = delivered(room, seat)
   const pending: number[] = [], context: number[] = []
   for (const m of room.messages) {
-    if (m.from === seat.handle || !allowed(seat, m)) continue
+    if (m.from === seat.handle || seat.dismissed?.includes(m.id) || !allowed(seat, m)) continue
     if (m.recipients.includes(seat.handle) && !acted.has(m.id)) pending.push(m.id)
     else if (!seen.has(m.id) &&
       (m.id <= seat.joinedAfter || seat.context === 'room' || (seat.context === 'pins' && m.pinned))) {
@@ -170,9 +172,12 @@ export function nextPacket(room: Room, seat: Seat): Packet {
   return { inbox, background:background.sort((a,b)=>a-b) }
 }
 
+export function lineup(room:Room){ return room.seats.filter(s=>!s.benched) }
+
 export function addresses(room: Room) {
-  return ['@all', ...room.seats.map(s => '@' + s.handle),
-    ...new Set(room.seats.flatMap(s => s.duties.map(d => '#' + d)))]
+  const active=lineup(room)
+  return ['@all', ...active.map(s => '@' + s.handle),
+    ...new Set(active.flatMap(s => s.duties.map(d => '#' + d)))]
 }
 
 export function suggestHandle(name: string, taken: string[]) {

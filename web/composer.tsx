@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowUp, Check, CornerDownRight, EyeOff, Hash, ListEnd, LockKeyhole, MessageSquare, MinusCircle, User, Users, X, Zap } from 'lucide-react'
-import { addresses, displayName, type Post } from '../src/shared.ts'
+import { addresses, displayName, lineup, type Post } from '../src/shared.ts'
 import { useRoom, type Compose } from './state.ts'
 import { completing, leadingAddresses } from './address.ts'
 import { brief, IconButton, Option, Pop } from './ui.tsx'
@@ -10,9 +10,10 @@ const blank=(hasSeats:boolean):Draft=>({to:hasSeats?['@all']:[],body:'',visibili
 
 export function Composer({request}:{request?:Compose}) {
   const {room,act,toast,open,connected}=useRoom()
+  const participants=lineup(room)
   const key='draft-'+room.id
   const editor=useRef<HTMLTextAreaElement>(null)
-  const [draft,set]=useState<Draft>(()=>JSON.parse(sessionStorage.getItem(key)||'null')||blank(!!room.seats.length))
+  const [draft,set]=useState<Draft>(()=>JSON.parse(sessionStorage.getItem(key)||'null')||blank(!!participants.length))
   const {body,to,visibility,delivery}=draft
   const [sending,busy]=useState(false)
   const [cursor,setCursor]=useState<number>()
@@ -25,7 +26,7 @@ export function Composer({request}:{request?:Compose}) {
   const typed=draft.manual?[]:leadingAddresses(body)
   const targets=typed.length?typed:to
   const label=!targets.length?'Note':targets.includes('@all')?'Everyone':targets.length===1?targets[0]:targets.length+' recipients'
-  const people=room.seats.filter(s=>targets.includes('@all')||targets.includes('@'+s.handle)||s.duties.some(d=>targets.includes('#'+d)))
+  const people=participants.filter(s=>targets.includes('@all')||targets.includes('@'+s.handle)||s.duties.some(d=>targets.includes('#'+d)))
 
   useEffect(()=>{
     if(request) {
@@ -35,11 +36,11 @@ export function Composer({request}:{request?:Compose}) {
     }
   },[request])
   useEffect(()=>{sessionStorage.setItem(key,JSON.stringify(draft))},[draft,key])
-  const previous=useRef(room.seats.length)
+  const previous=useRef(participants.length)
   useEffect(()=>{
-    if(!previous.current && room.seats.length && !body) update({to:['@all']})
-    previous.current=room.seats.length
-  },[room.seats.length])
+    if(!previous.current && participants.length && !body) update({to:['@all']})
+    previous.current=participants.length
+  },[participants.length])
   useLayoutEffect(()=>{
     const el=editor.current
     if(el) {el.style.height='auto';el.style.height=Math.min(el.scrollHeight,180)+'px'}
@@ -56,14 +57,14 @@ export function Composer({request}:{request?:Compose}) {
   }
   async function submit(){
     if(sending||!connected||!body.trim()) return
-    if(!room.seats.length && to.length) return open('join')
+    if(!participants.length && to.length) return open('join')
     if(visibility==='independent'&&people.length<2) return toast('Choose at least two people for independent replies.')
     if(body.length>32000) return toast('Shorten this message to 32,000 characters before sending.')
     const unknown=typed.find(t=>!options.includes(t))
     if(unknown) return toast('Nobody matches '+unknown+'. Check the lineup.')
     busy(true)
     const sent=await act({type:'post',body,to:targets,visibility,delivery,replyTo:reply?.id})
-    if(sent) {set(blank(!!room.seats.length));setCursor(undefined)}
+    if(sent) {set(blank(!!participants.length));setCursor(undefined)}
     busy(false)
     requestAnimationFrame(()=>editor.current?.focus())
   }
@@ -97,15 +98,15 @@ export function Composer({request}:{request?:Compose}) {
       {reply&&<div className="quote"><CornerDownRight/>{displayName(reply.from)}<span>{brief(reply.body)}</span>
         <IconButton label="Cancel reply" onClick={()=>update({reply:undefined})}><X/></IconButton></div>}
       {!!typed.length&&<div className="route-hint">Routing by mention to {targets.join(', ')}</div>}
-      <textarea id="compose" aria-label="Write a message" placeholder={room.seats.length?draft.manual?'Write a message…':'Message the room, @mention or #duty…':'Write a quiet note…'}
+      <textarea id="compose" aria-label="Write a message" placeholder={participants.length?draft.manual?'Write a message…':'Message the room, @mention or #duty…':'Write a quiet note…'}
         rows={1} value={body} disabled={sending} maxLength={32000}
         onChange={e=>{update({body:e.target.value});setCursor(e.target.selectionStart)}}
         onClick={()=>setCursor(undefined)} onKeyDown={keyDown}/>
       <div className="toolbar">
         <Pop label={'Recipients · '+label} trigger={<>{targets.length?<Users/>:<MinusCircle/>}<span>{label}</span></>} up className="choice recipients">
           {close=><>
-            {draft.manual && room.seats.length>0&&<Option title="Follow leading mentions" detail="Use @all when none are given" onClick={()=>{update({manual:false,to:['@all']});close()}}/>}
-              {room.seats.length>0&&options.map(a=><Option key={a} title={a==='@all'?'Everyone':a} icon={a==='@all'?<Users/>:a.startsWith('#')?<Hash/>:<User/>}
+            {draft.manual && participants.length>0&&<Option title="Follow leading mentions" detail="Use @all when none are given" onClick={()=>{update({manual:false,to:['@all']});close()}}/>}
+              {participants.length>0&&options.map(a=><Option key={a} title={a==='@all'?'Everyone':a} icon={a==='@all'?<Users/>:a.startsWith('#')?<Hash/>:<User/>}
                 onClick={()=>toggle(a,close)} selected={targets.includes(a)}/>)}
               <Option title="Quiet note" detail="Save without waking anyone" icon={<MinusCircle/>} selected={!targets.length} onClick={()=>toggle('',close)}/>
               <button className="menu-done" onClick={close}>Done <Check/></button>

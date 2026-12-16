@@ -12,9 +12,10 @@ export function ChangeView({initial}:{initial?:string}) {
   const [busy,working]=useState(false)
   const request=useRef(0)
   const cwd=room.seats.find(s=>s.host===host&&s.cwd)?.cwd
+  const fallback=room.seats.find(s=>!s.benched&&s.host===host)
   const online=hosts.some(h=>h.name===host)
   const canInspect=online&&!!cwd
-  const reviewer=room.seats.find(s=>s.duties.includes('review')&&s.host===host)
+  const reviewer=room.seats.find(s=>!s.benched&&s.duties.includes('review')&&s.host===host)
 
   async function refresh(){
     const seq=++request.current
@@ -54,8 +55,8 @@ export function ChangeView({initial}:{initial?:string}) {
         )}</pre>}
         {snapshot.truncated&&<p className="problem">This preview is truncated. Review the full diff in your checkout.</p>}
         <p className="hint">Tracked edits relative to HEAD. Untracked files appear by name only. This preview stays out of the room history.</p>
-        {!room.archived&&<footer className="actions"><button className="primary" onClick={()=>compose({
-          to:[reviewer?'@'+reviewer.handle:'@'+room.seats.find(s=>s.host===host)!.handle],
+        {!room.archived&&fallback&&<footer className="actions"><button className="primary" onClick={()=>compose({
+          to:[reviewer?'@'+reviewer.handle:'@'+fallback.handle],
           quote:`Review the changes in your working tree against ${snapshot.head}. Inspect new files too. Report any concrete regressions before editing.`,
         })}><MessageCircle/>Draft review request</button></footer>}
       </>}

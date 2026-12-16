@@ -60,6 +60,8 @@ export const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('step'), handle: handle.optional() }),
   z.object({ type: z.literal('join'), seat: seatInput }),
   z.object({ type: z.literal('seat'), handle, duties: duties.optional(), context: context.optional(), paused: z.boolean().optional() }),
+  z.object({type:z.literal('bench'),handle,value:z.boolean()}),
+  z.object({type:z.literal('dismiss'),handle,id,value:z.boolean()}),
   z.object({ type: z.literal('stop'), handle }),
   z.object({ type: z.literal('post'), ...messageShape, visibility: z.enum(['room','direct','independent']).default('room') }),
   z.object({ type: z.literal('pin'), id, value: z.boolean() }),

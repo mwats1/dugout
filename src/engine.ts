@@ -52,7 +52,7 @@ export class Engine {
       return { id:r.id, name:r.name, practice:r.practice, created:r.created, archived:r.archived, paused:r.paused,
         active:active.length, count:r.messages.length, last:r.messages.at(-1)?.at ?? r.created,
         attention:r.messages.filter(m=>m.question && !m.answer).length +
-          r.seats.filter(s=>s.error).length + active.reduce((n,a)=>n+a.requests.size,0) }
+          r.seats.filter(s=>s.error&&!s.benched).length + active.reduce((n,a)=>n+a.requests.size,0) }
     }).sort((a,b)=>b.last-a.last)
     const current = (id && this.ledger.rooms.get(id)) || this.ledger.rooms.get((rooms.find(r=>!r.archived) ?? rooms[0])?.id) || null
     const active = current ? this.activeIn(current) : []
@@ -96,8 +96,26 @@ export class Engine {
       case 'join': commit({kind:'join',seat:this.checkSeat(r,cmd.seat)}); break
       case 'seat': {
         const {handle,type:_,...patch}=cmd
-        getSeat(r,handle)
+        const seat=getSeat(r,handle)
+        requireThat(!seat.benched || patch.paused!==false,'Bring this participant back to the lineup first.')
         commit({kind:'seat',handle,patch:{...patch,...(patch.paused===false && {error:''})}})
+        break
+      }
+      case 'bench': {
+        getSeat(r,cmd.handle)
+        requireThat(!this.running.has(this.key(r,cmd.handle)),'Wait for this turn to finish or stop it first.')
+        commit({kind:'seat',handle:cmd.handle,patch:{benched:cmd.value,paused:true}})
+        break
+      }
+      case 'dismiss': {
+        const s=getSeat(r,cmd.handle)
+        const ids=new Set(s.dismissed||[])
+        if(cmd.value) {
+          requireThat(mailbox(r,s).pending.includes(cmd.id),'That request has already left the queue.')
+          ids.add(cmd.id)
+        } else requireThat(ids.delete(cmd.id),'That request is no longer dismissed.')
+        const last=!mailbox(r,s).pending.some(n=>!ids.has(n))
+        commit({kind:'seat',handle:s.handle,patch:{dismissed:[...ids],...(last && cmd.value && {error:''})}})
         break
       }
       case 'post': this.post(r,makeMessage(r,'you',cmd)); break
@@ -170,7 +188,7 @@ export class Engine {
   }
 
   private ready(room: Room) {
-    return room.seats.filter(s=>!s.paused && this.hosts.has(s.host) && !this.running.has(this.key(room,s.handle)))
+    return room.seats.filter(s=>!s.benched && !s.paused && this.hosts.has(s.host) && !this.running.has(this.key(room,s.handle)))
       .map(s=>({ s, first:mailbox(room,s).pending[0] }))
       .filter(x=>x.first!=null).sort((a,b)=>a.first-b.first).map(x=>x.s)
   }

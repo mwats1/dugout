@@ -74,7 +74,7 @@ function Receipts({m}:{m:Message}) {
         const inbox=m.recipients.includes(s.handle)
         const {seen,acted}=delivered(room,s)
         const via=room.turns.find(t=>t.handle===s.handle && t.status!=='failed' && t.inbox.includes(m.id))
-        const status=m.from===s.handle?'Author':!allowed(s,m)?'Not shared':via?.status==='stopped'?'Interrupted':via?.status==='active'?'In progress':
+        const status=s.dismissed?.includes(m.id)?'Dismissed':m.from===s.handle?'Author':!allowed(s,m)?'Not shared':via?.status==='stopped'?'Interrupted':via?.status==='active'?'In progress':
           acted.has(m.id)?'Turn complete':inbox?'Queued':seen.has(m.id)?'Received as context':s.seed.includes(m.id)?'Shared on join':'Retrievable'
         return <button key={s.handle} onClick={()=>{open(null);inspect(s.handle)}}>
           <Avatar name={s.handle} size={29} index={i}/>{displayName(s.handle)}<small>{status}</small><ChevronRight size={15}/></button>

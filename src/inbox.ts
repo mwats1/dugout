@@ -1,5 +1,5 @@
 import type { Room, Message, Post, Seat, Turn } from './shared.ts'
-import { allowed, mailbox, nextPacket } from './shared.ts'
+import { allowed, lineup, mailbox, nextPacket } from './shared.ts'
 import type { Command, Tool } from './schema.ts'
 
 export class Problem extends Error {}
@@ -37,7 +37,7 @@ export function makeMessage(room: Room, from: string, input: Post): Message {
       recipients.add('you')
       continue
     }
-    const matches = room.seats.filter(s=> s.handle!==from && (
+    const matches = lineup(room).filter(s=> s.handle!==from && (
       address==='@all' || address==='@'+s.handle ||
       (address.startsWith('#') && s.duties.includes(address.slice(1)))))
     requireThat(matches.length, `No other participant matches ${address}. Check the lineup.`)
@@ -61,7 +61,7 @@ export function newTurn(room: Room, seat: Seat): Turn {
 }
 
 export function roster(room: Room) {
-  return room.seats.map(s=>({ handle:'@'+s.handle, host:s.host, provider:s.provider,
+  return lineup(room).map(s=>({ handle:'@'+s.handle, host:s.host, provider:s.provider,
     model:s.model || 'default', duties:s.duties.map(tag=>'#'+tag), paused:s.paused,
     working:room.turns.some(t=>t.status==='active' && t.handle===s.handle),
     waiting:mailbox(room,s).pending.length }))
