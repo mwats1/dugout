@@ -13,6 +13,7 @@
     "build": "vite build",
     "check": "tsc --noEmit",
     "doctor": "node src/doctor.ts",
+    "test:native": "node --test tests/native/handoff.test.ts",
     "pretest": "npm run build && npm run playground",
     "test": "node --test --test-isolation=process tests/*.test.ts",
     "verify": "npm run check && npm test",

@@ -49,11 +49,16 @@ Use Node.js 24.12+ with native TypeScript support. Run commands from the reposit
 | `npm run check` | Type-check server, client, scripts and tests. |
 | `npm run verify` | Type-check, build both clients and run the test suite. |
 | `npm run doctor` | Probe any installed provider protocols in a temporary directory. It submits no model prompts. |
+| `npm run test:native` | Opt into a session and tool-call test with installed Codex and Claude Code binaries and a local scripted responder. |
 | `npm run playground` | Inline the practice UI, CSS, icons, fonts and dispatcher into one offline HTML file. |
 | `npm run format` | Format the TypeScript and CSS with Prettier. |
 | `node tests/capture.ts` | After a web build, capture practice screenshots in `.scratch` using a temporary home. |
 
 Tests use temporary projects, scripted provider processes, the real stdio room tools, a second worker process and a headless Chromium browser. They do not need an authenticated model account. Browser tests skip if no supported executable is found. Set `DUGOUT_BROWSER` to the full path of a Chromium-family executable to enable them on other machines.
+
+The optional [native handoff test](../tests/native/handoff.test.ts) starts the installed executables with temporary profiles, placeholder credentials and a loopback model endpoint. It uses the [Codex provider configuration](https://developers.openai.com/codex/config-reference/) and [Claude Code environment settings](https://code.claude.com/docs/en/env-vars). Run it where you control the CLI configuration. A managed installation that overrides endpoint settings is unsuitable for this test.
+
+With both CLIs available, each sees the same independent question. The responder looks for that session’s original answer on the next request, checks that the peer’s answer stayed private, and emits a real room tool call through each CLI. With just one CLI it exercises a direct follow-up and a quiet note. The responder checks transport and continuity. It cannot assess reasoning quality or live model access. Antigravity is covered by the protocol fixtures and doctor probe.
 
 The [standalone entry](../web/offline.ts) substitutes an in-memory projection and tab storage for the network connection. The room rules and practice runner are shared. This makes the downloadable file useful for trying a new routing idea without creating live sessions.
 
