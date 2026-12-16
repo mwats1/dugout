@@ -1,9 +1,16 @@
-import { setTimeout as wait } from 'node:timers/promises'
-import { randomUUID } from 'node:crypto'
 import type { Callbacks, Job, Runner } from './runner.ts'
 import type { Message, Room } from './shared.ts'
 import { seatInput } from './schema.ts'
 import { addSeat, makeMessage, newTurn } from './inbox.ts'
+
+function wait(ms:number,_:undefined,{signal}:{signal:AbortSignal}) {
+  return new Promise<void>((resolve,reject)=>{
+    signal.throwIfAborted()
+    const abort=()=>{clearTimeout(timer);reject(signal.reason)}
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms)
+    signal.addEventListener('abort',abort,{once:true})
+  })
+}
 
 export const practiceProject = {path:'Mixtape',git:false}
 const session=(handle:string)=>'practice-'+handle
@@ -11,7 +18,7 @@ const session=(handle:string)=>'practice-'+handle
 /** A tiny, local conversation fixture. Uses the same queue and room tools as the real adapters. */
 export function example():Room {
   const now=Date.now()-240000
-  const room:Room={id:randomUUID(),name:'Smarter shuffle',created:now,practice:true,paused:false,archived:false,
+  const room:Room={id:crypto.randomUUID(),name:'Smarter shuffle',created:now,practice:true,paused:false,archived:false,
     turnsSinceHuman:0,seats:[],messages:[],turns:[]}
   for(const [handle,duties] of [['nova',[]],['moss',['review']],['atlas',['build']]] as const) {
     room.seats.push({...addSeat(room,seatInput.parse({handle,duties,provider:'demo',host:'practice',

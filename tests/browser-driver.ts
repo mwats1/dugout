@@ -14,9 +14,9 @@ export const browserPath=[
   '/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/chromium-browser',
 ].find(path=>path&&existsSync(path))
 
-export async function openExample() {
+export async function openExample(runner?:Runner) {
   const home=await mkdtemp(join(tmpdir(),'dugout-ui-'))
-  const local:Runner={info:{name:'local',providers:['codex','claude','agy'],
+  const local:Runner=runner??{info:{name:'local',providers:['codex','claude','agy'],
     projects:[{path:'/sample/project',git:true,branch:'main'}]},run:async()=>{throw new Error('Only practice turns are allowed.')}}
   const app=await serve({home,local,port:0})
   const browser=await chromium.launch({executablePath:browserPath,headless:true})

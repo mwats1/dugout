@@ -11,9 +11,9 @@ const choices:Provider[]=['codex','claude','agy']
 function tags(value:string){return value.toLowerCase().split(/[,\s#]+/).filter(Boolean)}
 
 export function TeamForm({joining,close}:{joining:boolean;close:()=>void}){
-  const {room,hosts,act}=useDesk()
+  const {room,hosts,act,standalone}=useDesk()
   const [name,setName]=useState('')
-  const [demo,setDemo]=useState(joining && !!room?.practice)
+  const [demo,setDemo]=useState(standalone || (joining && !!room?.practice))
   const [machine,setMachine]=useState('local')
   const [project,setProject]=useState<Project>()
   const [mode,setMode]=useState<Workspace['mode']>('worktree')
@@ -78,10 +78,10 @@ export function TeamForm({joining,close}:{joining:boolean;close:()=>void}){
   return <form className="team-form stack" onSubmit={submit}>
     {!joining&&<>
       <label>Room name<input data-focus required maxLength={90} placeholder="What are we working on?" value={name} onChange={e=>setName(e.target.value)}/></label>
-      <div className="segmented">
+      {!standalone&&<div className="segmented">
         <button type="button" aria-pressed={!demo} onClick={()=>{if(demo){reset();setDemo(false)}}}>Live agents</button>
         <button type="button" aria-pressed={demo} onClick={()=>{if(!demo){reset();setDemo(true)}}}>Practice</button>
-      </div>
+      </div>}
     </>}
     {!demo&&<>
       <div className="select-project">

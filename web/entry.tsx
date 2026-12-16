@@ -4,7 +4,8 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource/lobster/latin-400.css'
 import './style.css'
 import { Brand } from './art.tsx'
-import { Context, useServer, type Modal, type Compose } from './state.ts'
+import { useServer } from './connection.ts'
+import { Context, type Modal, type Compose } from './state.ts'
 import type { Message } from '../src/shared.ts'
 import { Rail, TopBar, Lineup } from './panels.tsx'
 import { Chat } from './chat.tsx'
@@ -13,7 +14,7 @@ import { SquarePen, FlaskConical, X, TriangleAlert } from 'lucide-react'
 import { IconButton } from './ui.tsx'
 
 function App(){
-  const {data,act,select,connected,locked,notice,toast}=useServer()
+  const {data,act,select,connected,locked,notice,toast,standalone}=useServer()
   const [dark,setDark]=useState(()=>localStorage.getItem('dugout.theme')==='dark')
   const [modal,setModal]=useState<Modal>(null)
   const [subject,setSubject]=useState<Message>()
@@ -77,7 +78,7 @@ function App(){
       }}><input type="password" autoComplete="off" name="key" placeholder="Paste control link" required/><button className="primary">Connect</button></form>
       </>:<p>Connecting to your rooms…</p>}</main>
 
-  return <Context.Provider value={{...data,act,connected,toast,notice,select:room=>{select(room);setLeft(false);setModal(null)},open,inspect,jump,
+  return <Context.Provider value={{...data,act,connected,toast,notice,standalone,select:room=>{select(room);setLeft(false);setModal(null)},open,inspect,jump,
     compose:c=>{setRight(false);setModal(null);setCompose(c)}}}>
     <div className={`desk ${left?'show-left':''} ${right?'show-right':''} ${collapsed?'collapsed':''}`}>
       <button aria-label="Close side panel" tabIndex={-1} className="shade" onClick={()=>{setLeft(false);setRight(false)}}/>

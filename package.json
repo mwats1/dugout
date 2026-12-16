@@ -9,10 +9,11 @@
   },
   "scripts": {
     "start": "node src/main.ts",
+    "playground": "node scripts/playground.ts",
     "build": "vite build",
     "check": "tsc --noEmit",
     "test": "node --test --test-isolation=process tests/*.test.ts",
-    "verify": "npm run check && npm run build && npm test",
+    "verify": "npm run check && npm run build && npm run playground && npm test",
     "format": "prettier --write src web tests vite.config.ts"
   },
   "repository": {

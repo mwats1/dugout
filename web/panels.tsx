@@ -23,7 +23,7 @@ function save(room:Room) {
 }
 
 export function Rail({dark,toggle,close}:{dark:boolean;toggle:()=>void;close:()=>void}){
-  const {rooms,room,select,connected,open,hosts}=useDesk()
+  const {rooms,room,select,connected,open,hosts,standalone}=useDesk()
   const [archive,setArchive]=useState(false)
   const archived=rooms.filter(r=>r.archived)
   const hostCount=hosts.filter(h=>h.name!=='practice').length
@@ -46,8 +46,8 @@ export function Rail({dark,toggle,close}:{dark:boolean;toggle:()=>void;close:()=
     </div>
     <Ballpark/>
     <footer>
-      <button className="connection" title="Host connections" onClick={()=>open('hosts')}>
-        <i className={'dot '+(connected?'online':'')}/>{connected?(hostCount===1?'Local host':hostCount+' hosts'):'Offline'}</button>
+      <button className="connection" title={standalone?"Offline practice":"Host connections"} onClick={()=>open(standalone?'guide':'hosts')}>
+        <i className={'dot '+(connected?'online':'')}/>{standalone?'Offline practice':connected?(hostCount===1?'Local host':hostCount+' hosts'):'Offline'}</button>
       <IconButton label={dark?'Light theme':'Dark theme'} onClick={toggle}>{dark?<Sun/>:<Moon/>}</IconButton>
       <IconButton label="Dugout guide" onClick={()=>open('guide')}><CircleHelp/></IconButton>
     </footer>

@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { chromium } from 'playwright-core'
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright-core'
 import { browserPath, openExample, settled } from './browser-driver.ts'
@@ -121,5 +123,73 @@ test('create a practice room, choose two copies, persist a draft, then archive a
   await click(page,'Restore')
   await button(page,'Resume room').waitFor()
   assert.equal(await draft.inputValue(),'Hold this thought')
+  assert.deepEqual(fixture.errors,[])
+})
+
+test('standalone playground works from a file without a network and keeps the current tab across reloads',browser,async t=>{
+  const client=await chromium.launch({executablePath:browserPath,headless:true})
+  t.after(()=>client.close())
+  const page=await client.newPage({offline:true,reducedMotion:'reduce'})
+  const unexpected:string[]=[]
+  page.on('request',r=>{if(!r.url().startsWith('file:')) unexpected.push(r.url().slice(0,100))})
+  page.on('pageerror',e=>unexpected.push(e.message))
+  page.setDefaultTimeout(6000)
+  await page.goto(pathToFileURL('artifacts/Dugout.html').href)
+  await click(page,'Pause room')
+  await click(page,'Stop after one')
+  await click(page,'Step')
+  await page.getByText(/function nextQueue/).waitFor()
+  await page.reload()
+  await click(page,'Step')
+  await page.getByText(/The swap looks right/).waitFor()
+  await click(page,'Resume room')
+  await click(page,'Visibility · room')
+  await page.getByText('Independent replies',{exact:false}).first().click()
+  await page.getByLabel('Write a message').fill('Think independently')
+  await click(page,'Send message')
+  await page.getByText(/Compare replies · 3\/3/).waitFor()
+  await click(page,'New room')
+  assert.equal(await button(page,'Live agents').count(),0)
+  await page.getByLabel('Room name').fill('Play it again')
+  await click(page,'Practice agent')
+  await click(page,'Create room')
+  await page.getByRole('heading',{name:'Play it again'}).waitFor()
+  assert.deepEqual(unexpected,[])
+})
+
+test('workspace diff, manual routing and a real approval dialog work with an in-process fixture',browser,async t=>{
+  const fixture=await openExample({
+    info:{name:'local',providers:['codex'],projects:[{path:'/sample',git:true}]},
+    async run(job,io){
+      io.ready(job.session||job.handle,'/sample')
+      const approved=await io.permission('Allow sample operation?','Placeholder command')
+      return approved?'Approved test':'Declined test'
+    },
+    async inspect(){return {cwd:'/sample',status:[' M index.ts','?? plan.md'],diff:'-old\n+new',truncated:false,head:'123abc',branch:'feature'}}
+  })
+  t.after(()=>fixture.close())
+  const page=await fixture.open(1280,720)
+  await click(page,'New room')
+  await page.getByLabel('Room name').fill('Local work')
+  await click(page,'Codex')
+  await click(page,'Codex')
+  await page.getByLabel('Duties').last().fill('review')
+  await click(page,'Create room')
+  await page.getByRole('heading',{name:'Local work'}).waitFor()
+  await click(page,'Recipients · Everyone')
+  await page.locator('.menu').getByText('@codex',{exact:true}).click()
+  await click(page,'Done')
+  await page.getByLabel('Write a message').fill('@codex-2 is mentioned here as context.')
+  await click(page,'Send message')
+  await click(page,'Allow once')
+  await page.getByText('Approved test').waitFor()
+  assert.equal(fixture.app.engine.snapshot().room!.turns[0].handle,'codex')
+  await click(page,'Room options')
+  await click(page,'View changes')
+  await page.getByText('+new',{exact:true}).waitFor()
+  await layout(page)
+  await click(page,'Draft review request')
+  await button(page,'Recipients · @codex-2').waitFor()
+  assert.match(await page.getByLabel('Write a message').inputValue(),/123abc/)
   assert.deepEqual(fixture.errors,[])
 })

@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto'
 import { AUTO_PAUSE, mailbox } from './shared.ts'
 import type { Live, Message, Permission, Room, Seat, Snapshot, Turn } from './shared.ts'
 import type { Command, Tool } from './schema.ts'
-import { Ledger } from './ledger.ts'
+import type { Projection } from './projection.ts'
 import { addSeat, compile, getSeat, history, independent, makeMessage, newTurn, Problem, requireThat, roster } from './inbox.ts'
 import type { Runner, Callbacks } from './runner.ts'
 
@@ -16,13 +15,13 @@ type Active = {
 }
 
 export class Engine {
-  ledger: Ledger
+  ledger: Projection
   hosts = new Map<string,Runner>()
   running = new Map<string,Active>()
   changed: () => void = () => {}
   closing = false
   private scheduled = false
-  constructor(ledger: Ledger) {
+  constructor(ledger: Projection) {
     this.ledger=ledger
     ledger.changed = () => { this.changed(); this.schedule() }
   }
@@ -71,7 +70,7 @@ export class Engine {
 
   execute(id: string, cmd: Command) {
     if (cmd.type==='create') {
-      const room:Room = { id:randomUUID(), name:cmd.name, created:Date.now(), practice:cmd.practice,
+      const room:Room = { id:crypto.randomUUID(), name:cmd.name, created:Date.now(), practice:cmd.practice,
         archived:false, paused:false, turnsSinceHuman:0, seats:[], messages:[], turns:[] }
       for (const seat of cmd.seats) room.seats.push(this.checkSeat(room,seat))
       this.ledger.commit(room.id,{ kind:'create',room })
@@ -230,7 +229,7 @@ export class Engine {
       },
       permission:(title,detail)=>new Promise(resolve=>{
         if (!valid()) return resolve(false)
-        const id=randomUUID()
+        const id=crypto.randomUUID()
         const permission={id,handle:seat.handle,title,detail}
         a.requests.set(id,{permission,answer:allow=>{
           a.requests.delete(id)

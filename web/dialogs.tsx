@@ -8,8 +8,9 @@ import { brief, Clock, Dialog, IconButton } from './ui.tsx'
 import { Avatar } from './art.tsx'
 
 function Guide(){
-  const {act,open}=useDesk()
+  const {act,open,standalone}=useDesk()
   return <div className="guide stack">
+    {standalone&&<p className="tip">This standalone file uses scripted teammates and keeps practice rooms in this tab. Run the full Dugout app to connect coding agents and real projects.</p>}
     <p>One problem, one room. Each handle keeps its own provider session across turns. Roles are optional and can change.</p>
     <div className="tip"><strong>Try a handoff</strong><p>In Smarter shuffle, pause the room and answer Atlas. Step once to see the patch. Step again to hear from the holder of <code>#review</code>.</p></div>
     <h3>Who gets the message?</h3>
